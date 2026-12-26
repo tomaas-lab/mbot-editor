@@ -70,18 +70,36 @@ fn run_checked(cmd: &mut Command, label: &str) -> Result<(), String> {
     Err(format!("{label} failed ({}): {detail}", output.status))
 }
 
-fn python_is_healthy(venv_python: &Path) -> bool {
+fn check_python_health(venv_python: &Path) -> Result<(), String> {
     if !venv_python.is_file() {
-        return false;
+        return Err(format!("Python binary missing at {}", venv_python.display()));
     }
     let mut cmd = Command::new(venv_python);
     crate::env::clean_child_env(&mut cmd);
-    cmd.args(["-c", WARMUP_IMPORT])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
+    let output = cmd
+        .args(["-c", WARMUP_IMPORT])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|err| format!("Failed to execute {}: {err}", venv_python.display()))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let detail = if !stderr.trim().is_empty() {
+        stderr.trim()
+    } else {
+        stdout.trim()
+    };
+    Err(format!(
+        "Provisioned Python environment failed health check ({}): {detail}",
+        output.status
+    ))
+}
+
+fn python_is_healthy(venv_python: &Path) -> bool {
+    check_python_health(venv_python).is_ok()
 }
 
 fn base_python_works(venv_python: &Path) -> bool {
@@ -190,9 +208,7 @@ where
         "uv pip install wheel",
     )?;
 
-    if !python_is_healthy(&venv_python) {
-        return Err("Provisioned Python environment failed health check.".to_string());
-    }
+    check_python_health(&venv_python)?;
 
     write_receipt_atomic(&paths.receipt_file(), &desired)?;
     Ok(venv_python)
