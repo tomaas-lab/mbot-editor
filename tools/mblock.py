@@ -38,6 +38,8 @@ FIXED_ZIP_DATE_TIME = (2026, 1, 1, 0, 0, 0)
 ZIP_CREATE_SYSTEM_DOS = 0
 
 SHARED_PACKAGE = "shared"
+STARTER_APP_SLUGS: frozenset[str] = frozenset({"arm-diagnostics", "smart-rover"})
+DEFAULT_SERVOS_MARKER = "conservative starter defaults"
 NESTED_SCOPES = (
     ast.FunctionDef,
     ast.AsyncFunctionDef,
@@ -539,7 +541,8 @@ def migrate_local_data(
     shared_source: Path = DEFAULT_SHARED_DIR,
     data_dir: Path | None = None,
     app_slugs: Sequence[str] = (),
-    shared_modules: Sequence[str] = ("servos.py",),
+    shared_modules: Sequence[str] | None = None,
+    include_defaults: bool = False,
     remap_orphans: bool = True,
 ) -> dict[str, object]:
     """Idempotently copy personal apps/shared overrides into the user data directory
@@ -551,9 +554,13 @@ def migrate_local_data(
     target_shared = user_shared_dir(target_dir)
 
     copied_apps: list[str] = []
-    slugs = list(app_slugs) if app_slugs else [p.parent.name for p in sorted(apps_source.glob("*/main.py"))]
+    explicit_apps = bool(app_slugs)
+    slugs = list(app_slugs) if explicit_apps else [p.parent.name for p in sorted(apps_source.glob("*/main.py"))]
+    skip_starters = not explicit_apps and not include_defaults and apps_source.resolve() == DEFAULT_APPS_DIR.resolve()
     for slug in slugs:
         clean = validate_slug(slug)
+        if skip_starters and clean in STARTER_APP_SLUGS:
+            continue
         src = apps_source / clean / "main.py"
         dst = target_apps / clean / "main.py"
         if src.is_file() and not dst.exists():
@@ -562,13 +569,22 @@ def migrate_local_data(
             copied_apps.append(clean)
 
     copied_shared: list[str] = []
-    for filename in shared_modules:
+    explicit_shared = shared_modules is not None
+    modules = list(shared_modules) if explicit_shared else ["servos.py"]
+    skip_default_servos = (
+        not explicit_shared and not include_defaults and shared_source.resolve() == DEFAULT_SHARED_DIR.resolve()
+    )
+    for filename in modules:
         src = shared_source / filename
         dst = target_shared / filename
-        if src.is_file() and not dst.exists():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            copied_shared.append(filename)
+        if not src.is_file() or dst.exists():
+            continue
+        if skip_default_servos and filename == "servos.py":
+            if DEFAULT_SERVOS_MARKER in src.read_text(encoding="utf-8", errors="ignore"):
+                continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        copied_shared.append(filename)
 
     backup_path: str | None = None
     remapped: list[tuple[str, str]] = []
@@ -672,7 +688,8 @@ def _run_migrate(args: argparse.Namespace) -> None:
         apps_source=args.apps_dir or DEFAULT_APPS_DIR,
         shared_source=args.shared_dir or DEFAULT_SHARED_DIR,
         app_slugs=args.slug or (),
-        shared_modules=args.shared_module or ("servos.py",),
+        shared_modules=args.shared_module,
+        include_defaults=args.include_defaults,
     )
     print(json.dumps(result, indent=2))
 
@@ -706,7 +723,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--shared-module",
         action="append",
         default=None,
-        help="shared module filename to copy (default: servos.py)",
+        help="shared module filename to copy (default: non-starter servos.py)",
+    )
+    migrate.add_argument(
+        "--include-defaults",
+        action="store_true",
+        help="also copy built-in starter apps and default servos.py",
     )
     migrate.set_defaults(run=_run_migrate)
 

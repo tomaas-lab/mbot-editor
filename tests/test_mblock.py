@@ -378,6 +378,19 @@ class LocalStorageAndMigrationTest(MblockTestCase):
         self.assertEqual(found["smart-rover"], override)
         self.assertIn("arm-diagnostics", found)
 
+    def test_migrate_on_fresh_repo_skips_public_defaults_unless_requested(self):
+        noop = mblock.migrate_local_data(data_dir=self.data_home)
+        self.assertEqual(noop["copied_apps"], [])
+        self.assertEqual(noop["copied_shared"], [])
+
+        explicit = mblock.migrate_local_data(
+            data_dir=self.data_home,
+            app_slugs=("smart-rover",),
+            include_defaults=True,
+        )
+        self.assertEqual(explicit["copied_apps"], ["smart-rover"])
+        self.assertEqual(explicit["copied_shared"], ["servos.py"])
+
     def test_migrate_is_idempotent_and_remaps_orphaned_sqlite_references(self):
         self.write_app("legacy-bot", "x = 1\n")
         self.write_shared(servos='ARM_PORT = "S4"\nARM_UP = 1\nARM_DOWN = 71\nARM_START = 35\n')

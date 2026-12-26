@@ -1,6 +1,9 @@
 import ast
+import os
 import re
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -80,6 +83,30 @@ class RepoHygieneTest(unittest.TestCase):
             if word:
                 violations.append(f"{rel}: contains French word {word.group(0)!r}")
         self.assertEqual(violations, [], "\n".join(violations))
+
+    def test_unit_tests_ignore_poisoned_user_data_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            poisoned = Path(tmp)
+            (poisoned / "apps" / "poison").mkdir(parents=True)
+            (poisoned / "apps" / "poison" / "main.py").write_text("def broken(:\n", encoding="utf-8")
+            (poisoned / "shared").mkdir(parents=True)
+            (poisoned / "shared" / "servos.py").write_text("def broken(:\n", encoding="utf-8")
+            env = os.environ.copy()
+            env["MBOT_EDITOR_HOME"] = str(poisoned)
+            targets = [
+                "tests.test_smart_rover.BundledArchiveTest",
+                "tests.test_arm_diagnostics.MicroPythonTest",
+                "tests.test_mblock.PackTest",
+                "tests.test_mbot_dashboard.DashboardTest.test_examples_are_self_contained_and_check_never_runs_the_source",
+            ]
+            result = subprocess.run(
+                [sys.executable, "-m", "unittest", *targets],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,11 @@ import unittest
 from pathlib import Path
 
 from tools import mblock
-from test_smart_rover import Event, Inputs, Phase, hold, run_app
+
+try:
+    from test_smart_rover import Event, Inputs, Phase, hold, run_app
+except ImportError:
+    from tests.test_smart_rover import Event, Inputs, Phase, hold, run_app
 
 ARM_DIAGNOSTICS = Path(__file__).resolve().parent.parent / "apps" / "arm-diagnostics" / "main.py"
 
