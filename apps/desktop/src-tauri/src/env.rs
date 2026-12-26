@@ -120,10 +120,32 @@ pub fn resolve_resources_dir(base: &Path) -> PathBuf {
 }
 
 pub fn clean_child_env(cmd: &mut std::process::Command) {
+    // Always isolate managed Python from host/AppImage Python overrides.
+    for key in [
+        "PYTHONHOME",
+        "PYTHONPATH",
+        "PYTHONSTARTUP",
+        "PYTHONUSERBASE",
+        "VIRTUAL_ENV",
+        "CONDA_PREFIX",
+    ] {
+        cmd.env_remove(key);
+    }
     if std::env::var_os("APPIMAGE").is_some() {
-        cmd.env_remove("LD_LIBRARY_PATH")
-            .env_remove("APPIMAGE")
-            .env_remove("APPDIR");
+        for key in [
+            "LD_LIBRARY_PATH",
+            "APPIMAGE",
+            "APPDIR",
+            "ARGV0",
+            "OWD",
+            "GI_TYPELIB_PATH",
+            "GTK_PATH",
+            "GSETTINGS_SCHEMA_DIR",
+            "GST_PLUGIN_SYSTEM_PATH",
+            "GST_PLUGIN_SYSTEM_PATH_1_0",
+        ] {
+            cmd.env_remove(key);
+        }
     }
 }
 
