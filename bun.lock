@@ -10,14 +10,14 @@
     },
     "apps/desktop": {
       "name": "@mbot-editor/desktop",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@tauri-apps/cli": "^2.5.0",
       },
     },
     "packages/engine": {
       "name": "@mbot-editor/engine",
-      "version": "0.1.0",
+      "version": "0.1.1",
     },
   },
   "packages": {
