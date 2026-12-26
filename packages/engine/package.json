@@ -1,0 +1,12 @@
+{
+  "name": "@mbot-editor/engine",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "uv build --wheel --out-dir dist",
+    "test": "cd ../.. && python3 -m unittest discover -s tests -v",
+    "check": "python3 ../../tools/mblock.py check",
+    "pack:mblock": "python3 ../../tools/mblock.py pack --all",
+    "dev": "uv run python -m mbot_editor.dashboard"
+  }
+}

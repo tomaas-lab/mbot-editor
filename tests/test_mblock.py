@@ -12,7 +12,7 @@ from unittest import mock
 
 from tools import mblock
 
-SMART_ROVER = Path(__file__).resolve().parent.parent / "apps" / "smart-rover" / "main.py"
+SMART_ROVER = Path(__file__).resolve().parent.parent / "cyberpi" / "apps" / "smart-rover" / "main.py"
 MBLOCK_561_ENTRIES = [
     "project.json",
     "83a9787d4cb6f3b7632b4ddfebf74367.wav",

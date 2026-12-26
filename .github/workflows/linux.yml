@@ -1,0 +1,84 @@
+name: linux
+
+# Compiles and tests the Tauri desktop app on Ubuntu 22.04 (glibc compatibility).
+# Pushes to main also build the .AppImage and .deb artifacts that release.sh picks up and signs.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "packages/engine/**"
+      - "cyberpi/**"
+      - "package.json"
+      - "bun.lock"
+      - "turbo.json"
+      - ".github/workflows/linux.yml"
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "packages/engine/**"
+      - "cyberpi/**"
+      - "package.json"
+      - "bun.lock"
+      - "turbo.json"
+      - ".github/workflows/linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Tauri Linux prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: ubuntu-22.04
+          cache-on-failure: true
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+      - name: Stage engine wheel and verified uv sidecar
+        run: bun run --filter @mbot-editor/desktop stage
+      - name: Test Rust desktop core
+        working-directory: apps/desktop/src-tauri
+        run: cargo test
+      - name: Build AppImage and .deb bundles
+        if: github.event_name != 'pull_request'
+        run: bun run --filter @mbot-editor/desktop tauri build --bundles deb,appimage
+      - name: Upload Linux release artifacts
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mbot-editor-linux-x64
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb

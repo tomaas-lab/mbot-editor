@@ -1,0 +1,22 @@
+{
+  "name": "mbot-editor-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "check": "turbo run check",
+    "pack:mblock": "turbo run pack:mblock",
+    "stage": "turbo run stage",
+    "dev:desktop": "bun run --filter @mbot-editor/desktop dev",
+    "dev:dashboard": "bun run --filter @mbot-editor/engine dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0"
+  }
+}

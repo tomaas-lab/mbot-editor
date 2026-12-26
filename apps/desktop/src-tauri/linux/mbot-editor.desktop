@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=Development;Education;Electronics;IDE;
+Comment=MicroPython editor, library, and USB telemetry dashboard for Makeblock mBot2
+Exec={{{exec}}} %u
+StartupWMClass={{{exec}}}
+Icon={{{icon}}}
+Name={{{name}}}
+Terminal=false
+Type=Application
