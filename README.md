@@ -1,24 +1,33 @@
 # mbot-editor
 
-`mbot-editor` is a local MicroPython toolkit and USB dashboard for the Makeblock mBot2 (CyberPi). It bundles modular MicroPython apps into standalone mBlock 5 project files (`.mblock`), streams live telemetry over USB on Linux, organizes local programs and the eight CyberPi program slots offline, and uploads MicroPython directly to the robot.
+`mbot-editor` is a local MicroPython toolkit, USB dashboard, and Tauri v2 desktop app for the Makeblock mBot2 (CyberPi). It bundles modular MicroPython apps into standalone mBlock 5 project files (`.mblock`), streams live telemetry over USB on Linux and macOS, organizes local programs and the eight CyberPi program slots offline, and uploads MicroPython directly to the robot.
 
-All Python tools use the Python standard library only. The local web dashboard bundles CodeMirror and runs completely offline.
+All Python tools use the Python standard library only. The local web dashboard bundles CodeMirror and runs completely offline. The monorepo is orchestrated with Bun workspaces and Turborepo.
 
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
-| `apps/<slug>/main.py` | Public starter MicroPython apps (`smart-rover` and `arm-diagnostics`). |
-| `shared/motion.py` | Reusable driving, line following, ultrasonic wall braking, spin, and servo helpers. |
-| `shared/servos.py` | Conservative default Smart World arm and claw servo ports and stops. |
-| `template/cyberpi/` | The 9 entries of an mBlock 5.6.1 CyberPi project with empty Python code. |
-| `tools/mblock.py` | CLI for `unpack`, `pack`, `check`, and `migrate`. |
-| `tools/mbot_usb.py` | Linux USB serial reader for CyberPi and mBot2 sensors. |
-| `tools/mbot_library.py` | SQLite storage for local programs, the 8-slot plan, and the last USB snapshot. |
-| `tools/mbot_upload.py` | Syntax checking and confirmed USB program transfer to CyberPi. |
-| `tools/mbot_dashboard.py` and `tools/dashboard/` | Local USB monitor, program library, slot planner, and MicroPython editor. |
-| `tests/` | `unittest` suite covering CLI tools, USB protocol, dashboard, apps, and repo hygiene. |
+| `cyberpi/apps/<slug>/main.py` | Public starter MicroPython apps (`smart-rover` and `arm-diagnostics`). |
+| `cyberpi/shared/motion.py` | Reusable driving, line following, ultrasonic wall braking, spin, and servo helpers. |
+| `cyberpi/shared/servos.py` | Conservative default Smart World arm and claw servo ports and stops. |
+| `cyberpi/template/cyberpi/` | The 9 entries of an mBlock 5.6.1 CyberPi project with empty Python code. |
+| `packages/engine/` | Packaged Python engine (`mbot_editor`, `uv` project) holding CLI tools, Linux/macOS USB serial monitor, SQLite library, uploader, and dashboard assets. |
+| `apps/desktop/` | Tauri v2 desktop application for macOS and Linux (including AppImage, `.deb`, and Arch/Omarchy `PKGBUILD`). See [apps/desktop/README.md](apps/desktop/README.md). |
+| `tools/` | Thin CLI compatibility entrypoints (`mblock.py`, `mbot_usb.py`, `mbot_dashboard.py`). |
+| `tests/` | `unittest` suite covering CLI tools, USB protocol, dashboard, version sync, apps, and repo hygiene. |
 | `dist/` | Generated `.mblock` archives (gitignored). |
+
+## Desktop app (Linux, Omarchy, and macOS)
+
+The desktop shell in `apps/desktop/` wraps the Python engine with Tauri v2 and a bundled `uv` sidecar. On first launch in release builds, `uv` downloads a managed CPython 3.13 into the platform data directory and installs the bundled `mbot_editor` wheel; subsequent updates reinstall the wheel offline.
+
+```sh
+bun install
+bun run dev:desktop
+```
+
+See [apps/desktop/README.md](apps/desktop/README.md) for Linux AppImage / `.deb` builds, the Arch/Omarchy `PKGBUILD` + udev rule (`1a86:7523`), and the macOS signing, notarization, and release workflow.
 
 ## Local user files and hardware calibration
 
@@ -27,8 +36,9 @@ Your personal apps, robot calibration, and dashboard library live outside the gi
 The user data directory resolves in this order:
 
 1. `$MBOT_EDITOR_HOME` (if set)
-2. `$XDG_DATA_HOME/mbot-editor` (if `XDG_DATA_HOME` is set)
-3. `~/.local/share/mbot-editor`
+2. `~/Library/Application Support/mbot-editor` on macOS
+3. `$XDG_DATA_HOME/mbot-editor` on Linux (if `XDG_DATA_HOME` is set)
+4. `~/.local/share/mbot-editor` on Linux
 
 Layout inside the user data directory:
 
@@ -266,5 +276,5 @@ python3 tools/mblock.py pack --all
 ## License and third-party notices
 
 - **mbot-editor** is licensed under the [MIT License](LICENSE).
-- **CodeMirror 5.65.20** in `tools/dashboard/vendor/` is licensed under the [MIT License](tools/dashboard/vendor/CodeMirror-LICENSE). `codemirror.min.js` bundles `lib/codemirror.js` and `mode/python/python.js` (minified with Terser 5.44.1), paired with `lib/codemirror.css`.
-- **CyberPi mBlock 5.6.1 project template** in `template/cyberpi/` contains structural project metadata and default Scratch/Makeblock stage assets extracted from Makeblock mBlock 5.6.1 (`cyberpi` extension 1.1.46) solely to generate valid `.mblock` archives compatible with mBlock 5. Those template assets remain the property of their respective copyright holders (Makeblock / Scratch).
+- **CodeMirror 5.65.20** in `packages/engine/src/mbot_editor/dashboard/vendor/` is licensed under the [MIT License](packages/engine/src/mbot_editor/dashboard/vendor/CodeMirror-LICENSE). `codemirror.min.js` bundles `lib/codemirror.js` and `mode/python/python.js` (minified with Terser 5.44.1), paired with `lib/codemirror.css`.
+- **CyberPi mBlock 5.6.1 project template** in `cyberpi/template/cyberpi/` contains structural project metadata and default Scratch/Makeblock stage assets extracted from Makeblock mBlock 5.6.1 (`cyberpi` extension 1.1.46) solely to generate valid `.mblock` archives compatible with mBlock 5. Those template assets remain the property of their respective copyright holders (Makeblock / Scratch).

@@ -1,0 +1,60 @@
+# Maintainer: mBot Editor Contributors
+# Arch Linux / Omarchy package built from the official Linux AppImage release.
+# Installs the desktop binary, launcher entry, icon, and CyberPi CH340 udev rule.
+
+pkgname=mbot-editor-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="MicroPython editor, program library, and USB telemetry dashboard for Makeblock mBot2 (CyberPi)"
+arch=('x86_64')
+url="https://github.com/tomaas-lab/mbot-editor"
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1' 'fuse2')
+provides=('mbot-editor')
+conflicts=('mbot-editor')
+options=('!strip' '!debug')
+
+source=(
+  "mbot-editor-${pkgver}-x86_64.AppImage::${url}/releases/download/v${pkgver}/mbot-editor-linux-x86_64.AppImage"
+  "99-mbot-cyberpi.rules"
+)
+sha256sums=(
+  'SKIP'
+  'SKIP'
+)
+
+prepare() {
+  chmod +x "${srcdir}/mbot-editor-${pkgver}-x86_64.AppImage"
+  "${srcdir}/mbot-editor-${pkgver}-x86_64.AppImage" --appimage-extract >/dev/null
+}
+
+package() {
+  install -d "${pkgdir}/opt/mbot-editor" "${pkgdir}/usr/bin"
+  install -Dm755 "${srcdir}/mbot-editor-${pkgver}-x86_64.AppImage" "${pkgdir}/opt/mbot-editor/mbot-editor.AppImage"
+
+  cat > "${pkgdir}/usr/bin/mbot-editor" <<'LAUNCHER'
+#!/bin/sh
+exec /opt/mbot-editor/mbot-editor.AppImage "$@"
+LAUNCHER
+  chmod 755 "${pkgdir}/usr/bin/mbot-editor"
+
+  install -Dm644 "${srcdir}/squashfs-root/usr/share/icons/hicolor/128x128/apps/mbot-editor.png" \
+    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/mbot-editor.png" 2>/dev/null || \
+    install -Dm644 "${srcdir}/squashfs-root/mbot-editor.png" \
+      "${pkgdir}/usr/share/pixmaps/mbot-editor.png"
+
+  cat > "${pkgdir}/usr/share/applications/mbot-editor.desktop" <<'DESKTOP'
+[Desktop Entry]
+Name=mBot Editor
+Comment=MicroPython editor, library, and USB telemetry dashboard for Makeblock mBot2
+Exec=/usr/bin/mbot-editor %u
+Icon=mbot-editor
+Terminal=false
+Type=Application
+Categories=Development;Education;Electronics;IDE;
+StartupWMClass=mbot-editor
+DESKTOP
+
+  install -Dm644 "${srcdir}/99-mbot-cyberpi.rules" \
+    "${pkgdir}/usr/lib/udev/rules.d/99-mbot-cyberpi.rules"
+}

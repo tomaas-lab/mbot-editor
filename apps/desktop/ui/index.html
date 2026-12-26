@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mBot Editor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eef4fc;
+      --card: #ffffff;
+      --ink: #0f1d35;
+      --muted: #526480;
+      --accent: #1765ed;
+      --border: #d5e2f5;
+      --danger: #c62828;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1422;
+        --card: #131f33;
+        --ink: #ecf3ff;
+        --muted: #98abc7;
+        --accent: #4d8eff;
+        --border: #233553;
+        --danger: #ff7979;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    main {
+      width: min(440px, 92vw);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 12px 36px rgba(15, 29, 53, 0.08);
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 650;
+    }
+    #status {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      min-height: 20px;
+    }
+    .bar {
+      margin: 18px 0 8px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 35%;
+      border-radius: 999px;
+      background: var(--accent);
+      animation: slide 1.2s ease-in-out infinite;
+    }
+    .bar.done > span {
+      width: 100%;
+      animation: none;
+    }
+    .bar.error > span {
+      width: 100%;
+      background: var(--danger);
+      animation: none;
+    }
+    @keyframes slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(310%); }
+    }
+    #detail {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 140px;
+      overflow: auto;
+      text-align: left;
+    }
+    #retry {
+      margin-top: 16px;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #retry[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="12" fill="#1765ed"/>
+      <path d="M20 14V9M7 21v4m26-4v4" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="20" cy="9" r="2" fill="white"/>
+      <rect x="10" y="14" width="20" height="17" rx="6" fill="white"/>
+      <path d="M16 21v3m8-3v3" stroke="#1765ed" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h1>mBot Editor</h1>
+    <p id="status" role="status">Starting local engine...</p>
+    <div id="bar" class="bar"><span></span></div>
+    <pre id="detail" hidden></pre>
+    <button id="retry" type="button" hidden>Retry</button>
+  </main>
+  <script>
+    const statusEl = document.getElementById("status");
+    const detailEl = document.getElementById("detail");
+    const barEl = document.getElementById("bar");
+    const retryEl = document.getElementById("retry");
+
+    async function boot() {
+      retryEl.hidden = true;
+      detailEl.hidden = true;
+      detailEl.textContent = "";
+      barEl.className = "bar";
+      statusEl.textContent = "Preparing Python runtime...";
+
+      const tauri = window.__TAURI__;
+      if (!tauri || !tauri.core) {
+        statusEl.textContent = "Tauri bridge unavailable.";
+        barEl.className = "bar error";
+        return;
+      }
+
+      const channel = new tauri.core.Channel();
+      channel.onmessage = (event) => {
+        if (event && event.message) {
+          statusEl.textContent = event.message;
+        }
+        if (event && event.detail) {
+          detailEl.hidden = false;
+          detailEl.textContent = event.detail;
+        }
+      };
+
+      try {
+        const info = await tauri.core.invoke("boot_engine", { onEvent: channel });
+        barEl.className = "bar done";
+        statusEl.textContent = "Opening dashboard...";
+        window.location.replace(info.url);
+      } catch (error) {
+        barEl.className = "bar error";
+        statusEl.textContent = "Unable to start mBot Editor.";
+        detailEl.hidden = false;
+        detailEl.textContent = String(error);
+        retryEl.hidden = false;
+      }
+    }
+
+    retryEl.addEventListener("click", boot);
+    boot();
+  </script>
+</body>
+</html>

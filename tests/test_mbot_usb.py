@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-if sys.platform == "linux":
+if sys.platform in ("linux", "darwin"):
     import termios
 
     from tools import mbot_usb
@@ -18,7 +18,7 @@ FIRMWARE_REPLY = bytes.fromhex("f3 0c 19 00 28 01 9b b1 13 00") + b'{"ret":"44.0
 INDEX = 0xB19B
 
 
-@unittest.skipUnless(sys.platform == "linux", "Linux USB serial ports")
+@unittest.skipUnless(sys.platform in ("linux", "darwin"), "POSIX USB serial ports")
 class CyberPiProtocolTest(unittest.TestCase):
     def test_firmware_request_matches_capture(self):
         self.assertEqual(mbot_usb.request(INDEX, "cyberpi.get_firmware_version()"), FIRMWARE_REQUEST)
@@ -59,8 +59,35 @@ class CyberPiProtocolTest(unittest.TestCase):
                 with self.assertRaises(OSError):
                     mbot_usb.detect_port()
 
+    def test_macos_ioreg_parser_selects_only_cyberpi_ch340_adapters(self):
+        sample = """\
++-o Root  <class IORegistryEntry>
+  +-o USB31Bus  <class AppleT8112USBXHCI>
+    +-o USB2.0-Serial@00100000  <class IOUSBHostDevice>
+    | {
+    |   "idVendor" = 6790
+    |   "idProduct" = 29987
+    | }
+    | +-o IOUSBHostInterface@0  <class IOUSBHostInterface>
+    |   +-o usbserial  <class AppleUSBCHCOM>
+    |     +-o IOSerialBSDClient  <class IOSerialBSDClient>
+    |       {
+    |         "IOCalloutDevice" = "/dev/cu.wchusbserial110"
+    |       }
+    +-o OtherAdapter@00200000  <class IOUSBHostDevice>
+      {
+        "idVendor" = 1027
+        "idProduct" = 24577
+      }
+      +-o IOSerialBSDClient  <class IOSerialBSDClient>
+        {
+          "IOCalloutDevice" = "/dev/cu.usbserial-OTHER"
+        }
+"""
+        self.assertEqual(mbot_usb.parse_macos_ioreg(sample), ["/dev/cu.wchusbserial110"])
 
-@unittest.skipUnless(sys.platform == "linux", "Linux pseudo-terminals")
+
+@unittest.skipUnless(sys.platform in ("linux", "darwin"), "POSIX pseudo-terminals")
 class UsbCommandTest(unittest.TestCase):
     def setUp(self):
         self.master, self.slave = os.openpty()

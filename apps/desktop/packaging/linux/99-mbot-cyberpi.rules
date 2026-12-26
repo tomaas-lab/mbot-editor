@@ -1,0 +1,3 @@
+# Grant the active local desktop session access to the Makeblock CyberPi CH340 USB adapter (1a86:7523).
+# Avoids requiring manual uucp (Arch/Omarchy) or dialout (Debian/Ubuntu) group membership.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", TAG+="uaccess"

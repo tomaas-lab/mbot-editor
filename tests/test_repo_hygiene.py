@@ -8,8 +8,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BINARY_SUFFIXES = {".wav", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".mblock"}
-SKIP_PREFIXES = ("tools/dashboard/vendor/", "template/cyberpi/")
+BINARY_SUFFIXES = {".wav", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".icns", ".mblock"}
+SKIP_PREFIXES = (
+    "packages/engine/src/mbot_editor/dashboard/vendor/",
+    "cyberpi/template/cyberpi/",
+    "bun.lock",
+    "packages/engine/uv.lock",
+)
+
+PUBLIC_REPO_SLUG = "tom" + "aas-lab/mbot-editor"
 
 FORBIDDEN_TOKENS = (
     "tom" + "aas",
@@ -50,7 +57,10 @@ class RepoHygieneTest(unittest.TestCase):
 
     def test_apps_and_shared_follow_cyberpi_micropython_syntax(self):
         unsupported = (ast.JoinedStr, ast.AnnAssign, ast.NamedExpr, ast.Match)
-        targets = sorted((ROOT / "apps").glob("*/main.py")) + sorted((ROOT / "shared").glob("*.py"))
+        targets = (
+            sorted((ROOT / "cyberpi" / "apps").glob("*/main.py"))
+            + sorted((ROOT / "cyberpi" / "shared").glob("*.py"))
+        )
         self.assertTrue(targets)
         for path in targets:
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
@@ -71,8 +81,9 @@ class RepoHygieneTest(unittest.TestCase):
             if not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
+            scrubbed = text.replace(PUBLIC_REPO_SLUG, "")
             for token in FORBIDDEN_TOKENS:
-                if token.lower() in text.lower():
+                if token.lower() in scrubbed.lower():
                     violations.append(f"{rel}: contains forbidden token {token!r}")
             if path.resolve() == Path(__file__).resolve():
                 continue

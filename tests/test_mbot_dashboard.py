@@ -13,7 +13,7 @@ from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-if sys.platform == "linux":
+if sys.platform in ("linux", "darwin"):
     from tools import mbot_dashboard as dashboard
     from tools import mbot_library, mbot_usb
 
@@ -38,7 +38,7 @@ def file_receiver(packets, status=0):
     return answer
 
 
-@unittest.skipUnless(sys.platform == "linux", "Linux USB serial ports")
+@unittest.skipUnless(sys.platform in ("linux", "darwin"), "POSIX USB serial ports")
 class DashboardTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -87,6 +87,11 @@ class DashboardTest(unittest.TestCase):
                 urlopen(self.url + path, timeout=2)
             error.exception.close()
             self.assertEqual(error.exception.code, code)
+        with urlopen(self.url + "/api/health", timeout=2) as response:
+            health = json.load(response)
+            self.assertEqual(health["status"], "ok")
+            self.assertEqual(health["port"], self.server.server_port)
+            self.assertEqual(health["pid"], os.getpid())
         self.assertEqual(self.state(), {})
 
     @contextlib.contextmanager

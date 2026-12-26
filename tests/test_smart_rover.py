@@ -10,7 +10,11 @@ from unittest import mock
 
 from tools import mblock
 
-SMART_ROVER = Path(__file__).resolve().parent.parent / "apps" / "smart-rover" / "main.py"
+CYBERPI_ROOT = Path(__file__).resolve().parent.parent / "cyberpi"
+if str(CYBERPI_ROOT) not in sys.path:
+    sys.path.insert(0, str(CYBERPI_ROOT))
+
+SMART_ROVER = CYBERPI_ROOT / "apps" / "smart-rover" / "main.py"
 SHARED_MODULES = ("shared", "shared.motion", "shared.servos")
 
 BLUE = (0, 100, 255)

@@ -6,14 +6,13 @@ This repository holds MicroPython apps, shared motion helpers, CLI packaging too
 
 | Path | Content |
 | --- | --- |
-| `apps/<slug>/main.py` | Public starter apps (`smart-rover`, `arm-diagnostics`). |
-| `shared/<module>.py` | Code shared across apps. `shared/motion.py` holds driving, line following, wall detection, spin, and servo control. `shared/servos.py` holds conservative starter servo limits. |
-| `template/cyberpi/` | The 9 entries of an mBlock 5.6.1 project. `codes.python` is empty in `project.json` and `mscratch.json`. |
-| `tools/mblock.py` | The `unpack`, `pack`, `check`, and `migrate` commands plus unified user data path resolution (`MBOT_EDITOR_HOME` / `XDG_DATA_HOME`). Python standard library only. |
-| `tools/mbot_usb.py` | Linux USB serial reads from CyberPi. Run with `--list` to enumerate adapters without opening them. |
-| `tools/mbot_library.py` | SQLite storage for local programs, template metadata, the 8-slot plan, and the last USB snapshot. Use a temporary database and `data_dir` for tests. |
-| `tools/mbot_dashboard.py` and `tools/dashboard/` | Local dashboard and Python editor. A single monitor shares the serial port across active tabs. |
-| `tests/` | `unittest` suite covering CLI tools, USB protocol, dashboard, apps (`test_smart_rover.py`, `test_arm_diagnostics.py`), and repository hygiene (`test_repo_hygiene.py`). |
+| `cyberpi/apps/<slug>/main.py` | Public starter apps (`smart-rover`, `arm-diagnostics`). |
+| `cyberpi/shared/<module>.py` | Code shared across apps. `cyberpi/shared/motion.py` holds driving, line following, wall detection, spin, and servo control. `cyberpi/shared/servos.py` holds conservative starter servo limits. |
+| `cyberpi/template/cyberpi/` | The 9 entries of an mBlock 5.6.1 project. `codes.python` is empty in `project.json` and `mscratch.json`. |
+| `packages/engine/` | Packaged Python engine (`mbot_editor`, `uv` project, stdlib-only runtime) holding `mblock`, `usb` (Linux + macOS), `library`, `upload`, `dashboard`, and the bundled dashboard web assets. |
+| `apps/desktop/` | Tauri v2 desktop wrapper (`src-tauri/`, `ui/`, `scripts/stage.mjs`, `scripts/release.sh`, `scripts/release-linux.sh`, Linux udev rule, and Arch/Omarchy `PKGBUILD`). |
+| `tools/` | Thin CLI compatibility wrappers delegating to `packages/engine/src/mbot_editor/`. |
+| `tests/` | `unittest` suite covering CLI tools, USB protocol (Linux + macOS parser), dashboard, version sync, apps (`test_smart_rover.py`, `test_arm_diagnostics.py`), and repository hygiene (`test_repo_hygiene.py`). |
 | `dist/` | Generated `.mblock` files. Git ignores this directory. Do not edit it. |
 
 ## Local user data directory
@@ -95,4 +94,5 @@ Run these commands from the repository root after a change:
 python3 -m unittest discover -s tests -v
 python3 tools/mblock.py check
 python3 tools/mblock.py pack --all
+bun run test
 ```

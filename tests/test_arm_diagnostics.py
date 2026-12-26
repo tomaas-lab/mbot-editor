@@ -9,7 +9,7 @@ try:
 except ImportError:
     from tests.test_smart_rover import Event, Inputs, Phase, hold, run_app
 
-ARM_DIAGNOSTICS = Path(__file__).resolve().parent.parent / "apps" / "arm-diagnostics" / "main.py"
+ARM_DIAGNOSTICS = Path(__file__).resolve().parent.parent / "cyberpi" / "apps" / "arm-diagnostics" / "main.py"
 
 BLUE = (0, 100, 255)
 GREEN = (0, 255, 120)

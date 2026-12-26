@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "createUpdaterArtifacts": false,
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ],
+        "desktopTemplate": "linux/mbot-editor.desktop",
+        "files": {
+          "/usr/lib/udev/rules.d/99-mbot-cyberpi.rules": "../packaging/linux/99-mbot-cyberpi.rules"
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/bin/xdg-open": "linux/outside-appimage.sh"
+        }
+      }
+    }
+  }
+}
