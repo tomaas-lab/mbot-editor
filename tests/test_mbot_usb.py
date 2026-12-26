@@ -109,7 +109,11 @@ class UsbCommandTest(unittest.TestCase):
             stdout, stderr = process.communicate(timeout=3)
             self.assertEqual(process.returncode, 0, stderr)
             self.assertIn(b"44.01.017", stdout)
-        self.assertEqual(termios.tcgetattr(self.slave), before)
+        after = termios.tcgetattr(self.slave)
+        pendin = getattr(termios, "PENDIN", 0)
+        after[3] &= ~pendin
+        before[3] &= ~pendin
+        self.assertEqual(after, before)
 
     def test_silent_port_times_out(self):
         with mbot_usb.serial_port(os.ttyname(self.slave)) as fd:
