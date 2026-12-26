@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mBot2 · USB Monitor</title>
+  <link rel="icon" href="/robot.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/advanced.css">
+  <link rel="stylesheet" href="/vendor/codemirror.css">
+  <link rel="stylesheet" href="/editor.css">
+  <script defer src="/vendor/codemirror.min.js"></script>
+  <link rel="stylesheet" href="/library.css">
+  <link rel="stylesheet" href="/slots.css">
+  <script defer src="/slots.js"></script>
+  <script defer src="/library.js"></script>
+  <script defer src="/editor.js"></script>
+  <script defer src="/advanced.js"></script>
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#1765ed"/>
+          <path d="M20 14V9M7 21v4m26-4v4" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="20" cy="9" r="2" fill="white"/>
+          <rect x="10" y="14" width="20" height="17" rx="6" fill="white"/>
+          <path d="M16 21v3m8-3v3" stroke="#1765ed" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        mBot2
+        <span>USB Monitor</span>
+      </div>
+      <div id="modes" role="group" aria-label="Display mode">
+        <button data-mode="standard" aria-pressed="true">Standard</button>
+        <button data-mode="advanced" aria-pressed="false">Advanced</button>
+        <button data-mode="library" aria-pressed="false">Library</button>
+        <button data-mode="python" aria-pressed="false">Python</button>
+      </div>
+      <div class="actions">
+        <div id="status" role="status">Connecting…</div>
+        <button id="pause" type="button">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path id="pauseIcon" d="M4 3h3v10H4zm5 0h3v10H9z" fill="currentColor"/>
+          </svg>
+          <span>Pause</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="title">
+      <h1>Overview</h1>
+      <div class="update"><span>Last reading</span> <time id="time">—</time></div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+
+    <div id="library" hidden>
+      <div class="shelf">
+        <section class="collection" aria-labelledby="collection-title">
+          <div class="library-head">
+            <h2 id="collection-title"><span id="collection-label">My programs</span> <span id="program-count"></span></h2>
+            <div class="lib-buttons">
+              <input id="lib-file" type="file" accept=".py" hidden>
+              <button id="lib-import">Import .py</button>
+              <button id="lib-new" class="lib-primary">+ New</button>
+            </div>
+          </div>
+          <div class="lib-filter">
+            <input id="lib-search" type="search" aria-label="Search programs" placeholder="Search">
+            <select id="lib-sort" aria-label="Sort programs">
+              <option value="recent">Most recent</option>
+              <option value="name">Name A to Z</option>
+            </select>
+          </div>
+          <p id="lib-message" role="status"></p>
+          <div id="lib-list"></div>
+          <div class="lib-foot">
+            <button id="lib-archive" aria-pressed="false">Archive</button>
+            <button id="lib-reload">Refresh</button>
+          </div>
+        </section>
+        <section class="collection" aria-labelledby="models-title">
+          <h2 id="models-title">Templates</h2>
+          <p>Open a template to edit a local copy.</p>
+          <div id="lib-models"></div>
+        </section>
+      </div>
+      <section id="slots"></section>
+    </div>
+
+    <template id="program-row">
+      <div class="lib-row">
+        <button class="lib-open">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 2H5v20h14V7l-5-5v5h5m-9 5-2 2 2 2m4-4 2 2-2 2"/>
+          </svg>
+          <span><bdi></bdi><small></small></span>
+        </button>
+        <button data-action="save" title="Rename">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>
+        </button>
+        <button data-action="copy" title="Duplicate">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
+        </button>
+        <button data-action="archive" title="Archive">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>
+        </button>
+        <button data-action="delete" title="Remove">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></svg>
+        </button>
+        <button data-action="restore" title="Restore">Restore</button>
+      </div>
+    </template>
+
+    <dialog id="lib-dialog" aria-labelledby="lib-title">
+      <form method="dialog">
+        <h2 id="lib-title"></h2>
+        <p id="lib-description"></p>
+        <input id="lib-name" aria-label="Program name" required maxlength="64" autocomplete="off">
+        <div class="lib-buttons">
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button id="lib-confirm" class="lib-primary" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <section id="editor" hidden>
+      <div class="edit-bar">
+        <h2>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/>
+          </svg>
+          <span id="edit-name">MicroPython</span>
+        </h2>
+        <select id="edit-example" aria-label="Load an example">
+          <option value="">Examples</option>
+          <option value="hello">Hello mBot2</option>
+        </select>
+        <input id="edit-file" type="file" accept=".py" hidden>
+        <button id="edit-open">Open .py</button>
+        <button id="edit-save">Export .py</button>
+        <button id="edit-copy" hidden>Save a copy</button>
+        <button id="edit-store">Save</button>
+      </div>
+      <div id="edit-code"></div>
+      <div class="edit-info">
+        <span id="edit-draft"></span>
+        <span id="edit-help">Press Esc to leave editor</span>
+        <span id="edit-plan" hidden></span>
+      </div>
+      <div class="edit-bar">
+        <div class="edit-feedback">
+          <p id="edit-result" role="status"></p>
+          <p id="edit-device"></p>
+        </div>
+        <button id="edit-check">Check syntax</button>
+        <button id="edit-send" aria-haspopup="dialog" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V3m-6 6 6-6 6 6M3 15v5h18v-5"/>
+          </svg>
+          Upload to robot
+        </button>
+      </div>
+      <dialog id="edit-discard" aria-labelledby="edit-discard-title">
+        <h2 id="edit-discard-title">Replace local draft?</h2>
+        <p>To keep a copy, cancel and choose "Save".</p>
+        <form method="dialog">
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="replace">Replace draft</button>
+        </form>
+      </dialog>
+      <dialog id="edit-confirm" aria-labelledby="edit-title" aria-describedby="edit-target edit-conflict edit-warning">
+        <h2 id="edit-title">Replace mBot2 program?</h2>
+        <p id="edit-target"></p>
+        <p id="edit-conflict" role="alert" hidden></p>
+        <p id="edit-warning">Uploading can overwrite an existing program. The robot may start moving immediately.
+          <strong>Clear the wheels, arm, and claw before continuing.</strong></p>
+        <form method="dialog">
+          <button value="cancel" autofocus>Cancel</button>
+          <button id="edit-replace" value="replace">Replace and upload</button>
+        </form>
+      </dialog>
+    </section>
+
+    <div id="technical" hidden>
+      <section class="summary" aria-label="Robot summary">
+        <div><small>Shield</small><b data-base="shield"></b></div>
+        <div><small>USB port</small><b data-base="port"></b></div>
+        <div><small>Firmware</small><b data-base="firmware"></b></div>
+        <div><small>Battery</small><b data-base="battery" data-unit=" %"></b></div>
+        <div><small>Distance</small><b data-base="distance" data-unit=" cm"></b></div>
+        <div><small>Arm · S4</small><b data-base="arm"></b></div>
+        <div><small>Claw · S3</small><b data-base="claw"></b></div>
+      </section>
+      <section>
+        <h2>Gamepad <time data-stamp="pad"></time></h2>
+        <div class="gamepad">
+          <svg viewBox="0 0 400 172" role="img" aria-label="Gamepad unavailable">
+            <defs>
+              <linearGradient id="pad-shell" x2="0" y2="1">
+                <stop stop-color="#f8fbff"/>
+                <stop offset="1" stop-color="#e1edfc"/>
+              </linearGradient>
+              <g id="pad-stick" stroke="#a9bfdb">
+                <circle r="38" fill="#dbe8f9"/>
+                <circle r="33" fill="white"/>
+                <circle r="21" fill="none" stroke="#d7e3f2"/>
+                <path d="M-33 0H33M0-33V33"/>
+              </g>
+              <g id="pad-arrow">
+                <path d="M-13-15Q-13-20-8-20H8Q13-20 13-15V1L0 11-13 1Z"/>
+                <path stroke-dasharray="none" d="M-5-4L0-9 5-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </defs>
+            <g data-key="L1" transform="translate(66 15)"><rect x="-33" y="-13" width="66" height="31" rx="11"/><text y="5">L1</text></g>
+            <g data-key="R1" transform="translate(334 15)"><rect x="-33" y="-13" width="66" height="31" rx="11"/><text y="5">R1</text></g>
+            <path d="M68 26C26 26 15 58 7 101S4 169 34 169C55 169 68 143 96 143H304C332 143 345 169 366 169C396 169 401 144 393 101S374 26 332 26Z" fill="url(#pad-shell)" stroke="#b9cde6" stroke-width="2"/>
+            <g data-key="Start" transform="translate(200 49)"><rect x="-31" y="-13" width="62" height="26" rx="13"/><text y="5">Start</text></g>
+            <g transform="translate(66 87)">
+              <g data-key="Up"><use href="#pad-arrow" y="-22"/></g>
+              <g data-key="Right" transform="rotate(90)"><use href="#pad-arrow" y="-22"/></g>
+              <g data-key="Down" transform="rotate(180)"><use href="#pad-arrow" y="-22"/></g>
+              <g data-key="Left" transform="rotate(270)"><use href="#pad-arrow" y="-22"/></g>
+            </g>
+            <g data-key="N1" transform="translate(334 60)"><circle r="17"/><text y="5">N1</text></g>
+            <g data-key="N2" transform="translate(361 87)"><circle r="17"/><text y="5">N2</text></g>
+            <g data-key="N3" transform="translate(334 114)"><circle r="17"/><text y="5">N3</text></g>
+            <g data-key="N4" transform="translate(307 87)"><circle r="17"/><text y="5">N4</text></g>
+            <g transform="translate(153 103)"><use href="#pad-stick"/><line/><circle id="pad-L" r="7" visibility="hidden"/></g>
+            <g transform="translate(247 103)"><use href="#pad-stick"/><line/><circle id="pad-R" r="7" visibility="hidden"/></g>
+          </svg>
+          <div class="gamepad-axes">
+            <span>Lx <b id="pad-Lx">—</b></span><span>Ly <b id="pad-Ly">—</b></span>
+            <span>Rx <b id="pad-Rx">—</b></span><span>Ry <b id="pad-Ry">—</b></span>
+          </div>
+        </div>
+        <p>Zero readings do not confirm a Bluetooth connection.</p>
+      </section>
+      <section>
+        <h2>Orientation <time data-stamp="imu"></time></h2>
+        <div class="attitude">
+          <div class="scene" role="img" aria-label="Indicative CyberPi orientation">
+            <div class="board"><span></span></div>
+          </div>
+          <div class="angles">
+            <div>Pitch <b data-value="imu.pitch" data-unit="°"></b></div>
+            <div>Roll <b data-value="imu.roll" data-unit="°"></b></div>
+            <div>Yaw <b data-value="imu.yaw" data-unit="°"></b></div>
+          </div>
+        </div>
+        <table aria-label="Inertial measurement unit">
+          <thead><tr><th>Reading</th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+          <tbody>
+            <tr><th>Acceleration <small>m/s²</small></th><td data-value="imu.ax"></td><td data-value="imu.ay"></td><td data-value="imu.az"></td></tr>
+            <tr><th>Gyroscope <small>°/s</small></th><td data-value="imu.gx"></td><td data-value="imu.gy"></td><td data-value="imu.gz"></td></tr>
+            <tr><th>Rotation <small>°</small></th><td data-value="imu.rx"></td><td data-value="imu.ry"></td><td data-value="imu.rz"></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Motors <time data-stamp="motors"></time></h2>
+        <table class="motors" aria-label="Encoder motors">
+          <thead><tr><th>Encoder</th><th>EM1</th><th>EM2</th></tr></thead>
+          <tbody>
+            <tr><th>Speed <small>rpm</small></th><td data-value="motors.speed1"></td><td data-value="motors.speed2"></td></tr>
+            <tr><th>Angle <small>°</small></th><td data-value="motors.angle1"></td><td data-value="motors.angle2"></td></tr>
+            <tr><th>Power <small>%</small></th><td data-value="motors.power1"></td><td data-value="motors.power2"></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Quad RGB <time data-stamp="colors"></time></h2>
+        <div class="swatches"></div>
+        <div class="pair"><span>Line status <b data-value="line.status"></b></span><span>Offset <b data-value="line.offset"></b></span><time data-stamp="line"></time></div>
+      </section>
+      <section class="diagnostics">
+        <h2>Arm and claw <span>30 s</span></h2>
+        <div class="signals"><span>Right stick · Ry</span><b data-value="pad.Ry"></b><span>Arm · S4</span><b data-base="arm"></b></div>
+        <svg id="armTrace" class="trace" role="img" aria-label="Ry stick and S4 arm history" viewBox="0 0 400 82" preserveAspectRatio="none"><path/><path/></svg>
+        <div class="signals"><span>Right stick · Rx</span><b data-value="pad.Rx"></b><span>Claw · S3</span><b data-base="claw"></b></div>
+        <svg id="clawTrace" class="trace" role="img" aria-label="Rx stick and S3 claw history" viewBox="0 0 400 82" preserveAspectRatio="none"><path/><path/></svg>
+        <p>Chart scales: stick from −100 to 100 and servo from 0 to 180. Raw values do not confirm mechanical position.</p>
+      </section>
+      <section>
+        <h2>CyberPi <time data-stamp="controls"></time></h2>
+        <div class="keys" aria-label="CyberPi buttons"></div>
+        <h3>Motion <time data-stamp="motion"></time></h3>
+        <div class="pairs">
+          <div>Face up <b data-value="motion.faceup" data-bool></b></div>
+          <div>Face down <b data-value="motion.facedown" data-bool></b></div>
+          <div>Shake <b data-value="motion.shake" data-bool></b></div>
+          <div>Freefall <b data-value="motion.freefall" data-bool></b></div>
+          <div>Intensity <b data-value="motion.intensity"></b></div>
+        </div>
+        <h3>Ultrasonic sensor LEDs <time data-stamp="lights"></time></h3>
+        <div class="lights"></div>
+      </section>
+      <section>
+        <h2>Environment and system <time data-stamp="system"></time></h2>
+        <div class="pairs system">
+          <div>Brightness <b data-value="system.brightness"></b></div>
+          <div>Loudness <b data-value="system.sound"></b></div>
+          <div>Volume <b data-value="system.volume" data-unit=" %"></b></div>
+          <div>CyberPi LED <b data-value="system.led" data-unit=" %"></b></div>
+          <div>Wi-Fi <b data-value="system.wifi" data-bool></b></div>
+          <div>Language <b id="language"></b></div>
+          <div>Tempo <b data-value="system.tempo" data-unit=" bpm"></b></div>
+          <div>Extra battery <b data-value="system.extra"></b></div>
+        </div>
+        <p>Timestamp of the last reading per group. A dash marks an unavailable value. Brief button presses can fall between reads.</p>
+      </section>
+    </div>
+    <div class="primary">
+      <section class="device" aria-label="Robot information">
+        <div class="art">
+          <div class="model"><span id="shield">—</span></div>
+          <img src="/robot.svg" alt="mBot2 illustration">
+        </div>
+        <dl>
+          <div><dt>USB port</dt><dd id="port">—</dd></div>
+          <div><dt>Firmware</dt><dd id="firmware">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="distance" aria-labelledby="heading">
+        <div class="row">
+          <h2 id="heading">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+              <path d="M8 7a6.5 6.5 0 0 0 0 10m8-10a6.5 6.5 0 0 1 0 10M5 4a11 11 0 0 0 0 16M19 4a11 11 0 0 1 0 16"/>
+            </svg>
+            Front distance
+          </h2>
+          <div id="ranges" role="group" aria-label="Chart window">
+            <button data-seconds="10" aria-pressed="false">10 s</button>
+            <button data-seconds="30" aria-pressed="true">30 s</button>
+            <button data-seconds="60" aria-pressed="false">1 min</button>
+          </div>
+        </div>
+        <div class="reading">
+          <strong id="distance">—</strong><span>cm</span>
+          <span id="proximity" hidden></span>
+        </div>
+        <div class="plot">
+          <canvas id="chart" role="img" aria-label="Distance history in centimeters"></canvas>
+          <output id="tooltip" hidden></output>
+        </div>
+        <div class="legend"><i></i>Braking threshold <b>15 cm</b></div>
+      </section>
+    </div>
+
+    <div class="metrics">
+      <section class="battery">
+        <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="1.5" y="6" width="18" height="12" rx="3"/><path d="M22.5 10v4M5 10v4m3-4v4m3-4v4"/>
+        </svg>Battery</h2>
+        <div class="reading"><strong id="battery">—</strong><span>%</span></div>
+        <progress id="level" max="100" value="0" aria-label="Battery"></progress>
+      </section>
+      <section class="servo arm">
+        <h2>Arm <span>S4</span></h2>
+        <div class="reading"><strong id="arm">—</strong></div>
+        <p>Raw reading</p>
+        <svg class="diagram" viewBox="0 0 100 90" aria-hidden="true">
+          <path d="M26 70 14 42Q11 36 17 31L49 10Q54 7 59 11L81 35L72 43L53 24 29 41 41 66Z"/>
+          <circle cx="22" cy="38" r="10"/><circle cx="22" cy="38" r="3"/>
+          <circle cx="54" cy="17" r="9"/><circle cx="54" cy="17" r="3"/>
+          <path d="M68 40 79 30 85 36 74 46ZM76 45 76 56 85 60M84 38 94 42 94 52"/>
+          <path d="M21 75V67a13 13 0 0 1 26 0v8ZM12 82V75H56V82Z"/><circle cx="34" cy="66" r="4"/>
+        </svg>
+      </section>
+      <section class="servo claw">
+        <h2>Claw <span>S3</span></h2>
+        <div class="reading"><strong id="claw">—</strong></div>
+        <p>Raw reading</p>
+        <svg class="diagram" viewBox="0 0 100 90" aria-hidden="true">
+          <path d="M41 62 17 40 24 16 38 9 31 34 49 48ZM59 62 83 40 76 16 62 9 69 34 51 48Z"/>
+          <path d="M30 61V51Q30 46 36 46H64Q70 46 70 51V61Z"/>
+          <circle cx="39" cy="53.5" r="3.3"/><circle cx="61" cy="53.5" r="3.3"/>
+          <path d="M38 61V75H62V61ZM30 82V75H70V82Z"/>
+        </svg>
+      </section>
+    </div>
+    <p class="note">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg>
+      Raw servo readings do not confirm the actual mechanical position of the arm or claw.
+    </p>
+  </main>
+</body>
+</html>

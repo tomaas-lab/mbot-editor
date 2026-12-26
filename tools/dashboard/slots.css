@@ -1,0 +1,80 @@
+#slots { container: slots / inline-size; padding: 20px }
+#slots .slot-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px }
+#slots p { font-size: 13px; line-height: 1.5; color: #53637e; overflow-wrap: anywhere }
+#slots .slot-intro { margin-top: 6px }
+#slots .slot-status {
+  margin: 12px 0 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #eaf3ff;
+  color: #275b94;
+}
+#slots.slot-offline .slot-status { background: #f1f4f9; color: #53637e }
+#slots select, #slots button {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #d5deea;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#slots select { width: 100%; min-width: 0; text-overflow: ellipsis }
+#slots select.slot-empty { color: var(--muted); font-weight: 500; border-style: dashed; border-color: #b4c2d4 }
+#slots button { justify-content: center; white-space: nowrap }
+#slots :is(select, button):enabled:hover { background: #f3f6fa }
+#slots :is(select, button):focus-visible { outline: 3px solid #639df7; outline-offset: 1px }
+#slots button:disabled { opacity: .55; cursor: not-allowed }
+#slots .slot-open { color: var(--blue) }
+
+#slots .slot-columns, #slots li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 5fr) 72px minmax(0, 4fr);
+  column-gap: 10px;
+  align-items: center;
+}
+#slots .slot-columns { padding: 0 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted) }
+#slots .slot-columns span:first-child { grid-column: 2 / 4 }
+#slots .slot-list { list-style: none; margin: 0; padding: 0 }
+#slots li { padding: 6px 8px; border-top: 1px solid var(--line) }
+#slots .slot-number {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: 8px;
+  background: #edf2f9;
+  color: #53637e;
+  font-size: 14px;
+  font-weight: 700;
+}
+#slots .slot-robot { position: relative; grid-column: 4; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere }
+#slots .slot-name { font-weight: 600 }
+#slots .slot-name.slot-unknown { color: var(--muted); font-weight: 500 }
+#slots .slot-active { display: block; font-size: 12px; font-weight: 600; color: var(--blue) }
+#slots .slot-prefix { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+#slots .slot-current { background: #eef4ff; border-color: transparent; border-radius: 12px }
+#slots .slot-current + li { border-color: transparent }
+#slots .slot-current .slot-number { background: var(--blue); color: white }
+#slots.slot-offline .slot-current { background: #f3f5f9 }
+#slots.slot-offline .slot-current .slot-number { background: white; color: var(--ink); box-shadow: inset 0 0 0 2px #8798ac }
+#slots.slot-offline .slot-active { color: #53637e }
+#slots .slot-file { margin-top: 12px }
+#slots .slot-default { margin-top: 6px }
+
+@container slots (max-width: 420px) {
+  #slots .slot-columns { display: none }
+  #slots li { grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 5px; padding: 9px 6px }
+  #slots .slot-robot { grid-column: 2 / -1; padding-left: 2px }
+  #slots .slot-prefix { position: static; width: auto; height: auto; clip-path: none; color: var(--muted) }
+}
+@media (max-width: 740px) {
+  #slots { padding: 14px }
+  #slots select, #slots button { min-height: 44px }
+  #slots select { font-size: 16px }
+}
+#slots .slot-error { margin-bottom: 10px; color: #b63823 }
+#slots .slot-error:empty { display: none }

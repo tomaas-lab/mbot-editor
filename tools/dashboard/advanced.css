@@ -1,0 +1,208 @@
+.gamepad { max-width: 410px; margin: auto }
+.gamepad svg { display: block; width: 100%; fill: var(--blue); stroke: white; stroke-width: 2 }
+.gamepad line { stroke: #77a6f9; stroke-width: 4 }
+.gamepad .missing { opacity: .45 }
+.gamepad .missing line { visibility: hidden }
+.gamepad [data-key] {
+  fill: #eff4fa;
+  color: var(--muted);
+  stroke: #9eb4ce;
+  stroke-width: 1.4;
+  stroke-dasharray: 3 2;
+}
+.gamepad [data-state="0"] { fill: white; color: var(--ink); stroke-dasharray: none }
+.gamepad [data-state="1"] { fill: var(--blue); color: white; stroke: #0e4bb9; stroke-width: 2.5; stroke-dasharray: none }
+.gamepad text { text-anchor: middle; font-size: 15px; font-weight: 700; fill: currentColor; stroke: none }
+.gamepad-axes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 7px;
+  color: var(--muted);
+  font: 600 clamp(12px, 3vw, 14px) ui-monospace, monospace;
+  text-align: center;
+}
+.gamepad-axes span:nth-child(3) { border-left: 1px solid var(--line) }
+.gamepad-axes b { display: inline-block; width: 4ch; color: var(--ink); text-align: right }
+
+#modes {
+  display: flex;
+  padding: 4px;
+  background: #edf2f9;
+  border-radius: 12px;
+}
+#modes button {
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 19px;
+  border-radius: 9px;
+  color: #53637e;
+}
+#modes button:hover { color: var(--blue) }
+#modes [aria-pressed=true] {
+  color: var(--blue);
+  background: white;
+  box-shadow: 0 1px 5px #16325e22;
+}
+#technical {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  padding-bottom: 36px;
+}
+#technical section { padding: 22px 24px }
+#technical .summary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr repeat(5, 1fr);
+  background: #142a4b;
+  color: white;
+  border: 0;
+  padding: 20px 8px;
+}
+.summary div { padding: 0 16px; overflow-wrap: anywhere }
+.summary div + div { border-left: 1px solid #ffffff27 }
+#technical small, #technical time, #technical p, .diagnostics h2 span {
+  font: 500 12px/1.45 system-ui, sans-serif;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+#technical .summary small { color: #b6c8e5; display:block; margin-bottom: 5px }
+#technical b, #technical td { font: 600 14px/1.4 ui-monospace, monospace }
+#technical .summary b { font-size: 15px }
+#technical [data-base=distance], #technical [data-base=battery] { color: #74efd6 }
+#technical h2, #technical h3 { display: flex; justify-content: space-between; align-items: center }
+#technical h2 { margin: 0 0 17px }
+#technical .distance h2 { margin: 0 }
+#technical h3 { font-size: 14px; margin: 21px 0 10px }
+#technical p { margin: 14px 0 0 }
+#technical table { width: 100%; font-size: 13px; border-collapse: collapse }
+#technical th { font-weight: 550; text-align: left }
+#technical th:not(:first-child), #technical td { text-align: right }
+#technical thead { color: var(--muted); font-size: 12px }
+#technical tr > * { padding: 6px 4px }
+#technical tbody tr { border-top: 1px solid #e8edf4 }
+#technical .motors tr > * { padding: 11px 6px }
+#technical .motors td { font-size: 16px }
+#technical .motors thead th:not(:first-child) { color: var(--blue) }
+.attitude { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 10px }
+.scene {
+  background: radial-gradient(circle, #c0d8f6 1px, transparent 1px) center / 14px 14px, #f1f7ff;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  perspective: 400px;
+  height: 110px;
+}
+.board {
+  width: 108px;
+  height: 78px;
+  border: 5px solid white;
+  background: #19304e;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px #acd5fa, 0 3px #739ace, 0 6px #4475b0, 0 14px 24px #1c528f33;
+  position: relative;
+  transition: transform .45s;
+}
+.board span {
+  position: absolute;
+  inset: 9px 9px 16px 33px;
+  background: #3386fb;
+  border-radius: 6px;
+}
+.board span::after {
+  content: "";
+  position: absolute;
+  left: 18px; top: 10px;
+  border: solid transparent;
+  border-width: 0 10px 20px;
+  border-bottom-color: white;
+}
+.board::before {
+  content: "";
+  position: absolute;
+  left: 7px; top: 12px;
+  width: 18px; height: 18px;
+  background: #091831; border: 2px solid #466182;
+  border-radius: 50%;
+  box-shadow: 0 24px 0 -4px #a5dbfc;
+}
+.board::after {
+  content: "";
+  position: absolute;
+  left: 36px; bottom: 6px;
+  width: 7px; height: 5px;
+  background: #ef5d6e;
+  box-shadow: 11px 0 #fdd266, 22px 0 #73f5b5, 33px 0 #49def9, 44px 0 #aa8afb;
+}
+.angles, .pairs { display: grid; gap: 8px; align-items:center }
+.angles div, .pairs div, .pair, .signals {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #52657e;
+  font-size: 13px;
+}
+.angles b, .pairs b, .pair b, .signals b { color: var(--ink) }
+.swatches, .keys, .lights { display: flex; gap: 8px; text-align: center }
+.swatches > div, .keys span, .lights span { flex: 1; min-width: 0 }
+.swatches > div > * { display: block }
+.swatches i { height: 45px; border-radius: 9px; margin: 6px 0; background: #edf2f8; box-shadow: inset 0 0 0 1px #162b4614 }
+#technical .swatches b { font-size: 12px }
+.pair { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; flex-wrap: wrap; gap: 6px }
+.pair b { margin-left: 4px }
+.pairs { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 26px }
+.pairs div { flex-wrap: wrap; gap: 3px 6px }
+.system div { padding: 12px 0; border-bottom: 1px solid var(--line) }
+.keys span, .lights span { background: #f1f5fb; border-radius: 8px; padding: 8px 0; font-weight: 650 }
+.keys span[data-pressed="1"] { background: var(--blue); color: white }
+.keys span[data-pressed=""] { color: #8798ac; outline: 1px dashed #cad4e0 }
+.lights small { display: block }
+#technical .lights b { font-size: 12px }
+.signals { justify-content: flex-start; gap: 10px }
+.signals span::before { content: ""; display: inline-block; background: #1765ed; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px }
+.signals span:nth-of-type(2)::before { background: #8957dc }
+.signals b:first-of-type { margin-right: auto }
+.trace {
+  display: block;
+  width: 100%;
+  height: 90px;
+  margin: 9px 0 17px;
+  background: linear-gradient(transparent 49%, #dfe7f3 49%, #dfe7f3 51%, transparent 51%), #f5f8fc;
+  border-radius: 8px;
+}
+.trace path { fill: none; stroke: var(--blue); stroke-width: 2; vector-effect: non-scaling-stroke }
+.trace path + path { stroke: #8957dc }
+@media (max-width: 1000px) {
+  #technical section { padding: 16px }
+  .summary div { padding: 0 9px }
+  #technical .summary b { font-size: 13px }
+  .attitude { gap: 10px }
+  .pairs { gap: 10px 14px }
+  #technical .distance h2 { gap: 5px; font-size: 15px }
+}
+@media (max-width: 800px) {
+  .bar { flex-wrap: wrap; height: auto; padding: 13px 0; row-gap: 12px }
+  #modes { order: 3; width: 100% }
+  #modes button { flex: 1; padding: 7px }
+  #technical { grid-template-columns: minmax(0,1fr) }
+  #technical .summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 0; padding: 14px 8px }
+  .summary div:nth-child(2) { grid-column: span 2 }
+  .summary div:nth-child(3), .summary div:nth-child(6) { border-left: 0 }
+  .summary div:nth-child(7) { grid-column: span 2 }
+}
+@media (max-width: 470px) {
+  .gamepad text { font-size: 17px }
+  .gamepad-axes span { display: grid; justify-items: center; gap: 2px }
+  .gamepad-axes b { text-align: center }
+  #technical .swatches b, #technical .summary b { font-size: 11px }
+  #technical small, #technical time { font-size: 11px }
+  .swatches, .lights, .keys { gap: 4px }
+  .swatches i { height: 32px }
+  .pairs { grid-template-columns: 1fr }
+  #technical td, #technical th { font-size: 12px; padding: 6px 2px }
+  .signals { gap: 5px; font-size: 12px }
+  .scene { overflow: hidden }
+  .board { scale: .8 }
+}
+@media (prefers-reduced-motion: reduce) { .board { transition: none } }

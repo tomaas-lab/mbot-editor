@@ -1,0 +1,91 @@
+#editor { margin-bottom: 32px }
+#editor .edit-bar, #editor .edit-info, #editor form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#editor .edit-bar { padding: 16px 20px }
+#editor h2 { margin-right: auto }
+#editor button, #editor select {
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 13px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #d5deea;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#editor button:hover, #editor select:hover { background: #f3f6fa }
+#editor #edit-send, #editor #edit-replace { background: var(--blue); color: white; border-color: transparent }
+#editor #edit-send .icon { color: inherit; width: 18px }
+#editor #edit-replace { background: #b63823 }
+#editor button:enabled:hover { filter: brightness(.94) }
+#editor :disabled { opacity: .55; cursor: not-allowed }
+#editor .CodeMirror {
+  height: clamp(270px, 100dvh - 395px, 760px);
+  font: 15px/1.65 ui-monospace, monospace;
+  color: var(--ink);
+  border-block: 1px solid var(--line);
+}
+#editor .CodeMirror-focused { outline: 2px solid #639df7; outline-offset: -2px }
+#editor .CodeMirror-lines { padding: 15px 0 }
+#editor .CodeMirror-gutters { background: #f8fafd; border-color: var(--line) }
+#editor .CodeMirror-linenumber { min-width: 3ch; padding-right: 12px; color: var(--muted) }
+#editor .CodeMirror-line, #editor .CodeMirror-line-like { padding-inline: 14px }
+#editor .cm-comment { color: #38705b }
+#editor .cm-string { color: #a13623 }
+#editor .cm-keyword { color: #6537b0; font-weight: 600 }
+#editor .edit-info {
+  background: #f8fafd;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 20px;
+  justify-content: space-between;
+}
+#editor .edit-info, #editor .edit-feedback { color: #53637e; font-size: 13px; line-height: 1.5 }
+#editor .edit-feedback { flex: 1 1 240px; overflow-wrap: anywhere }
+#editor #edit-result { font-size: 14px; font-weight: 600; color: var(--ink) }
+#editor #edit-result.failed, #editor #edit-draft.failed { color: #b63823 }
+#editor dialog {
+  width: min(440px, 92%);
+  padding: 24px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+#editor dialog::backdrop { background: #14223c77 }
+#editor dialog p { margin: 16px 0 }
+#editor #edit-target {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 600 14px/1.6 ui-monospace, monospace;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f1f5fb;
+}
+#editor strong { display: block; margin-top: 8px; color: #993522 }
+#editor form { justify-content: flex-end }
+@media (max-width: 740px) {
+  #editor .edit-bar, #editor .edit-info { padding: 12px; gap: 7px }
+  #editor .edit-feedback { flex-basis: 100% }
+  #editor button { flex: 1 1 auto; padding: 8px; font-size: 13px }
+  #editor .CodeMirror { font-size: 14px; height: 45dvh }
+  #editor .CodeMirror-line, #editor .CodeMirror-line-like { padding-inline: 7px }
+}
+#editor .edit-error-line { background: #ffe5d6 }
+@media (max-width: 930px) {
+  .brand span { display: none }
+}
+#editor #edit-conflict {
+  padding: 12px;
+  border-radius: 9px;
+  background: #ffede1;
+  color: #842b1a;
+  overflow-wrap: anywhere;
+}

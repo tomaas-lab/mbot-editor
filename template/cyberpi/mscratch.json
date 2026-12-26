@@ -1,0 +1,44 @@
+{
+  "spritesState": {
+    "I;XyVzo}8f:,OC(I_aW[": {
+      "id": "I;XyVzo}8f:,OC(I_aW[",
+      "name": "Stage",
+      "deviceId": null,
+      "codeTypes": [
+        "python"
+      ],
+      "editorMode": "block",
+      "isEditing": false
+    },
+    "MCuWaWIziEcA|qxt6PCa": {
+      "id": "MCuWaWIziEcA|qxt6PCa",
+      "name": "Panda",
+      "deviceId": null,
+      "codeTypes": [
+        "python"
+      ],
+      "editorMode": "block",
+      "isEditing": false
+    },
+    ";HLaJvXSBJtXu8m8F@(m": {
+      "id": ";HLaJvXSBJtXu8m8F@(m",
+      "name": "cyberpi",
+      "deviceId": "cyberpi",
+      "codeTypes": [
+        "python"
+      ],
+      "editorMode": "python",
+      "codes": {
+        "python": ""
+      },
+      "online": false,
+      "isEditing": true
+    }
+  },
+  "extensions": {
+    "cyberpi": {
+      "isScratch": false,
+      "version": "1.1.46"
+    }
+  }
+}

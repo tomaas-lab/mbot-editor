@@ -1,0 +1,214 @@
+:root {
+  --ink: #14223c;
+  --muted: #60718a;
+  --line: #e0e6ef;
+  --blue: #1765ed;
+  --green: #0c805e;
+  --gap: 20px;
+  color: var(--ink);
+  background: #f5f7fb;
+  font: 15px "Inter", "Adwaita Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, dl, dd { margin: 0 }
+[hidden] { display: none !important }
+.wrap { width: min(1120px, 92%); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+.bar, .brand, .actions, button, .title, h2, .row, .reading, .legend, .note, #status {
+  display: flex;
+  align-items: center;
+}
+.bar, .title, .row { justify-content: space-between }
+.bar { height: 78px }
+.brand { font-size: 23px; font-weight: 780; letter-spacing: -.9px; gap: 12px }
+.brand svg { width: 40px }
+.brand span {
+  color: #64728a;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -.2px;
+  padding-left: 18px;
+  margin-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.actions { gap: 22px }
+#status, #proximity {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  gap: 9px;
+}
+#status::before {
+  content: "";
+  background: currentColor;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #a1aabc20;
+}
+#status.live { color: var(--green) }
+#status.live::before { background: #12b582; box-shadow: 0 0 0 4px #ddf8ef }
+#status.offline { color: #b63823 }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent }
+button:focus-visible { outline: 3px solid #639df7 }
+#pause {
+  padding: 9px 16px;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1px solid #d5deea;
+  box-shadow: 0 1px 2px #1728470b;
+  font-weight: 600;
+  font-size: 14px;
+}
+#pause:hover { background: #f3f6fa }
+.title { margin: 34px 0 24px }
+h1 { font-size: 30px; letter-spacing: -1px; line-height: 1.25; font-weight: 720 }
+.update { font-size: 13px; color: var(--muted) }
+time { margin-left: 5px; font-weight: 600; color: #405470 }
+#error { margin-bottom: var(--gap); padding: 14px 18px; border-radius: 12px; background: #ffede1; color: #933511 }
+.primary, .metrics { display: grid; gap: var(--gap) }
+.primary { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) }
+.metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--gap) }
+section {
+  min-width: 0;
+  background: white;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  box-shadow: 0 3px 6px #20396a04, 0 1px 2px #20396a04;
+}
+.device { display: flex; flex-direction: column }
+.art {
+  position: relative;
+  flex: 1;
+  background: radial-gradient(circle, #97bee263 .9px, transparent 1px) center / 18px 18px,
+              linear-gradient(135deg,#f3faff,#e0efff);
+  min-height: 245px;
+  display: grid;
+  place-items: center;
+}
+.art img { position: absolute; width: 78%; height: 81%; top: 12%; object-fit: contain }
+.model {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  background: #ffffffda;
+  padding: 5px 11px;
+  border: 1px solid #d2e3f6;
+  color: #275b94;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 8px;
+}
+dl { display: grid; grid-template-columns: 1fr 1fr; padding: 20px 0; border-top: 1px solid var(--line) }
+dl div { padding: 0 12%; min-width: 0 }
+dl div + div { border-left: 1px solid var(--line) }
+dt, .servo p { font-size: 13px; font-weight: 500; color: var(--muted) }
+dd { font: 600 14px ui-monospace, monospace; margin-top: 6px; overflow-wrap: anywhere }
+.distance, .metrics section { padding: 24px 28px }
+h2 { font-size: 17px; gap: 10px; letter-spacing: -.4px; font-weight: 650 }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; width: 22px; color: var(--blue) }
+#ranges { display: flex; gap: 1px; background: #f1f4f9; padding: 3px; border-radius: 10px }
+#ranges button { padding: 6px 12px; font-weight: 600; color: var(--muted); font-size: 13px; border-radius: 8px }
+#ranges button:hover { color: var(--ink) }
+#ranges [aria-pressed=true] { color: var(--blue); background: white; box-shadow: 0 1px 4px #122d5a22 }
+.reading { margin-top: 15px; gap: 8px; align-items: baseline }
+.reading strong { font-size: 52px; line-height: 1.12; font-weight: 680; letter-spacing: -2px }
+.reading span { font-size: 22px; color: var(--muted); font-weight: 500 }
+#proximity { margin-left: 8px; align-self: center; padding: 5px 10px; border-radius: 8px; color: var(--green); background: #e5f8f1 }
+#proximity.near { color: #b44122; background: #ffeee4 }
+.plot { height: clamp(165px, 23vh, 232px); margin: 20px 0 14px; position: relative }
+canvas { display: block; width: 100%; height: 100%; cursor: crosshair }
+#tooltip { position: absolute; top: 0; background: var(--ink); color: white; font-size: 12px; border-radius: 7px; padding: 6px 9px; pointer-events: none }
+.legend { color: var(--muted); font-size: 12px; gap: 5px }
+.legend i { width: 22px; border-top: 2px dashed #ee9639; margin-right: 4px }
+.legend b { font-weight: 650; color: #3e5069 }
+.metrics section { position: relative }
+.metrics .reading strong { font-size: 40px; letter-spacing: -1px }
+.metrics .reading { margin: 17px 0 8px }
+.metrics .reading span { font-size: 19px }
+.battery .icon { color: var(--green) }
+progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 15px 0 3px;
+  border: none;
+  appearance: none;
+  background: #e9eef4;
+  border-radius: 4px;
+  overflow: hidden;
+  mask: repeating-linear-gradient(to right, #000 0 calc(5% - 3px),transparent calc(5% - 3px) 5%);
+}
+progress::-webkit-progress-bar { background: #e9eef4 }
+progress::-webkit-progress-value { background: #18b888 }
+progress::-moz-progress-bar { background: #18b888 }
+.arm { --accent: #7354ce; --pale: #f1edff }
+.claw { --accent: #1378c9; --pale: #e6f4ff }
+.servo h2 span { font: 600 12px ui-monospace, monospace; padding: 4px 7px; border-radius: 6px; background: var(--pale); color: var(--accent) }
+.diagram {
+  position: absolute;
+  right: 7%;
+  width: 30%;
+  max-width: 106px;
+  top: 50%;
+  transform: translateY(-50%);
+  fill: var(--pale);
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.note { font-size: 13px; color: var(--muted); margin: 20px 2px 32px; gap: 8px }
+.note .icon { width: 17px; flex-shrink: 0; color: inherit }
+@media (max-width: 930px) {
+  :root { --gap: 14px }
+  .wrap { width: 94% }
+  .distance, .metrics section { padding: 20px }
+  #ranges button { padding: 6px 8px }
+  dl div { padding: 0 10% }
+  dd { font-size: 12px }
+}
+@media (max-width: 740px) {
+  .wrap { width: min(92%, 540px) }
+  .bar { height: 66px }
+  .brand { font-size: 19px; gap: 7px }
+  .brand svg { width: 33px }
+  .brand span { display: none }
+  .actions { gap: 13px }
+  #pause { font-size: 13px; padding: 8px 10px; gap: 4px }
+  #status { font-size: 12px; gap: 6px }
+  #status::before { width: 6px; height: 6px }
+  .title { margin: 23px 0 18px }
+  h1 { font-size: 23px }
+  .update span { display: none }
+  .primary { grid-template-columns: 1fr }
+  .device { flex-direction: row }
+  .art { min-height: 145px; width: 50% }
+  .art img { height: 73%; top: 23%; width: 90% }
+  .model { top: 7px; left: 9px; font-size: 11px; padding: 2px 6px }
+  dl { display: flex; flex-direction: column; justify-content: center; gap: 15px; width: 47%; border: 0; padding: 15px 0 }
+  dl div + div { border: 0 }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .battery { grid-column: span 2; display: flex; align-items: center; gap: 12px }
+  .battery .reading, progress { margin: 0 }
+  .battery .reading { gap: 3px }
+  .battery .reading strong { font-size: 22px }
+  .battery .reading span { font-size: 15px }
+  progress { flex: 1; min-width: 0 }
+  .distance, .metrics section { padding: 16px }
+  h2 { font-size: 15px; gap: 6px }
+  .icon { width: 18px }
+  #ranges button { font-size: 12px; padding: 6px 7px }
+  .reading strong { font-size: 40px }
+  .diagram { top: 53% }
+  .servo .reading strong { font-size: 30px }
+  .plot { height: 155px }
+  .note { align-items: flex-start }
+}
+@media (max-width: 385px) {
+  .distance .icon, #pause svg { display: none }
+  #ranges button { padding: 6px 5px }
+  .diagram { width: 25% }
+}
