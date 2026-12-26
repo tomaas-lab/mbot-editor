@@ -80,6 +80,27 @@ MACOS_TARGETS="${MACOS_TARGETS:-aarch64-apple-darwin x86_64-apple-darwin}"
 STAGE_OUT="$(mktemp -d "${TMPDIR:-/tmp}/mbot-release-${VERSION}.XXXXXX")"
 trap 'rm -rf "$STAGE_OUT"' EXIT
 
+notarize_and_staple_dmg() {
+  local dmg="$1"
+  echo "Notarizing DMG: $(basename "$dmg")"
+  if [ -n "${APPLE_API_KEY:-}" ]; then
+    xcrun notarytool submit "$dmg" \
+      --key "$APPLE_API_KEY_PATH" \
+      --key-id "$APPLE_API_KEY" \
+      --issuer "$APPLE_API_ISSUER" \
+      --wait
+  else
+    xcrun notarytool submit "$dmg" \
+      --apple-id "$APPLE_ID" \
+      --password "$APPLE_PASSWORD" \
+      --team-id "$APPLE_TEAM_ID" \
+      --wait
+  fi
+  xcrun stapler staple "$dmg"
+  xcrun stapler validate "$dmg"
+  spctl -a -vv -t open --context context:primary-signature "$dmg"
+}
+
 cd "$DESKTOP"
 for target in $MACOS_TARGETS; do
   echo "Building macOS target: $target"
@@ -91,14 +112,17 @@ for target in $MACOS_TARGETS; do
   sig_src="${tar_src}.sig"
 
   if [ "$target" = "aarch64-apple-darwin" ]; then
-    cp "$dmg_src" "$STAGE_OUT/mbot-editor-macos-arm64.dmg"
+    dmg_out="$STAGE_OUT/mbot-editor-macos-arm64.dmg"
+    cp "$dmg_src" "$dmg_out"
     cp "$tar_src" "$STAGE_OUT/mbot-editor-aarch64.app.tar.gz"
     cp "$sig_src" "$STAGE_OUT/mbot-editor-aarch64.app.tar.gz.sig"
   else
-    cp "$dmg_src" "$STAGE_OUT/mbot-editor-macos-x64.dmg"
+    dmg_out="$STAGE_OUT/mbot-editor-macos-x64.dmg"
+    cp "$dmg_src" "$dmg_out"
     cp "$tar_src" "$STAGE_OUT/mbot-editor-x86_64.app.tar.gz"
     cp "$sig_src" "$STAGE_OUT/mbot-editor-x86_64.app.tar.gz.sig"
   fi
+  notarize_and_staple_dmg "$dmg_out"
 done
 
 # Wait for and download Linux bundles built by CI on Ubuntu 22.04 for this commit.

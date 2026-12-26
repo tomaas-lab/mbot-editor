@@ -14,6 +14,7 @@ SKIP_PREFIXES = (
     "cyberpi/template/cyberpi/",
     "bun.lock",
     "packages/engine/uv.lock",
+    "apps/desktop/src-tauri/Cargo.lock",
 )
 
 PUBLIC_REPO_SLUG = "tom" + "aas-lab/mbot-editor"
