@@ -70,7 +70,7 @@ jobs:
         run: bun run --filter @mbot-editor/desktop stage
       - name: Test Rust desktop core
         working-directory: apps/desktop/src-tauri
-        run: cargo test
+        run: cargo test --locked
       - name: Build AppImage and .deb bundles
         if: github.event_name != 'pull_request'
         run: bun run --filter @mbot-editor/desktop tauri build --bundles deb,appimage
