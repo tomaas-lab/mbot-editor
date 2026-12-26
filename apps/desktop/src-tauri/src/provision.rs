@@ -51,6 +51,7 @@ fn write_receipt_atomic(path: &Path, receipt: &Receipt) -> Result<(), String> {
 }
 
 fn run_checked(cmd: &mut Command, label: &str) -> Result<(), String> {
+    crate::env::clean_child_env(cmd);
     let output = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -73,8 +74,9 @@ fn python_is_healthy(venv_python: &Path) -> bool {
     if !venv_python.is_file() {
         return false;
     }
-    Command::new(venv_python)
-        .args(["-c", WARMUP_IMPORT])
+    let mut cmd = Command::new(venv_python);
+    crate::env::clean_child_env(&mut cmd);
+    cmd.args(["-c", WARMUP_IMPORT])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -86,8 +88,9 @@ fn base_python_works(venv_python: &Path) -> bool {
     if !venv_python.is_file() {
         return false;
     }
-    Command::new(venv_python)
-        .args(["-c", "import sys; assert sys.version_info >= (3, 11)"])
+    let mut cmd = Command::new(venv_python);
+    crate::env::clean_child_env(&mut cmd);
+    cmd.args(["-c", "import sys; assert sys.version_info >= (3, 11)"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()

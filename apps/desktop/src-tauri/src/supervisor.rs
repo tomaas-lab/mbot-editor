@@ -108,6 +108,7 @@ impl Supervisor {
 
         let _ = std::fs::remove_file(&self.paths.serve_file);
         let app_pid = std::process::id();
+        crate::env::clean_child_env(&mut command);
         command
             .args([
                 "--http-port",
@@ -124,7 +125,6 @@ impl Supervisor {
         let mut child = command
             .spawn()
             .map_err(|err| format!("Failed to start mbot_editor.dashboard: {err}"))?;
-        let child_pid = child.id();
 
         if let Some(stderr) = child.stderr.take() {
             let tail = Arc::clone(&self.tail);
@@ -149,7 +149,7 @@ impl Supervisor {
                 ));
             }
             if let Some(info) = read_serve_file(&self.paths.serve_file) {
-                if info.pid == child_pid && probe_health(info.port, child_pid) {
+                if info.app == app_pid && probe_health(info.port, info.pid) {
                     let mut guard = self.running.lock().unwrap();
                     *guard = Some(Running {
                         child,

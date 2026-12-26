@@ -1,6 +1,6 @@
 [package]
 name = "mbot-editor"
-version = "0.1.1"
+version = "0.1.2"
 description = "Desktop application for Makeblock mBot2 (CyberPi) telemetry, library, and MicroPython upload"
 edition = "2021"
 

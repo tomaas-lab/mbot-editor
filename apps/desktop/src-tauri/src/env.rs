@@ -110,6 +110,23 @@ pub fn uv_sidecar_path() -> Result<PathBuf, String> {
     ))
 }
 
+pub fn resolve_resources_dir(base: &Path) -> PathBuf {
+    let nested = base.join("resources");
+    if nested.is_dir() {
+        nested
+    } else {
+        base.to_path_buf()
+    }
+}
+
+pub fn clean_child_env(cmd: &mut std::process::Command) {
+    if std::env::var_os("APPIMAGE").is_some() {
+        cmd.env_remove("LD_LIBRARY_PATH")
+            .env_remove("APPIMAGE")
+            .env_remove("APPDIR");
+    }
+}
+
 pub fn find_bundled_wheel(resources_dir: &Path) -> Result<PathBuf, String> {
     let entries = std::fs::read_dir(resources_dir)
         .map_err(|err| format!("Cannot read resources directory {}: {err}", resources_dir.display()))?;
@@ -134,15 +151,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn finds_wheel_in_resources_dir() {
+    fn finds_wheel_in_nested_and_flat_resources_dirs() {
         let dir = std::env::temp_dir().join(format!("mbot-env-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let wheel = dir.join("mbot_editor-0.1.0-py3-none-any.whl");
+        let nested = dir.join("resources");
+        std::fs::create_dir_all(&nested).unwrap();
+        let wheel = nested.join("mbot_editor-0.1.2-py3-none-any.whl");
         std::fs::write(&wheel, b"wheel").unwrap();
 
-        let found = find_bundled_wheel(&dir).unwrap();
-        assert_eq!(found, wheel);
+        let resolved = resolve_resources_dir(&dir);
+        assert_eq!(resolved, nested);
+        assert_eq!(find_bundled_wheel(&resolved).unwrap(), wheel);
+
+        // Flat layout falls back to the base directory itself.
+        let flat = dir.join("flat");
+        std::fs::create_dir_all(&flat).unwrap();
+        let flat_wheel = flat.join("mbot_editor-0.1.2-py3-none-any.whl");
+        std::fs::write(&flat_wheel, b"wheel").unwrap();
+        assert_eq!(resolve_resources_dir(&flat), flat);
+        assert_eq!(find_bundled_wheel(&flat).unwrap(), flat_wheel);
 
         let _ = std::fs::remove_dir_all(&dir);
     }
