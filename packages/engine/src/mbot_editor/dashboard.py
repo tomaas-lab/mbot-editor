@@ -18,6 +18,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import socketserver
 
 from . import __version__, library as mbot_library, mblock, upload as mbot_upload, usb as mbot_usb
 
@@ -326,6 +327,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class LocalHTTPServer(ThreadingHTTPServer):
+    daemon_threads = False
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = host
+        self.server_port = port
+
+
 def write_serve_file(path: Path, port: int, app_pid: int) -> None:
     payload = {
         "url": f"http://127.0.0.1:{port}/",
@@ -344,8 +355,7 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--serve-file", type=Path, help="write connection metadata JSON once bound")
     parser.add_argument("--app-pid", type=int, default=0, help="parent desktop app PID (0 when launched manually)")
     args = parser.parse_args(argv)
-    with ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler) as server:
-        server.daemon_threads = False
+    with LocalHTTPServer(("127.0.0.1", args.http_port), Handler) as server:
         server.monitor = Monitor(args.port)
         server.library = mbot_library.Library()
         worker = threading.Thread(target=server.monitor.run)

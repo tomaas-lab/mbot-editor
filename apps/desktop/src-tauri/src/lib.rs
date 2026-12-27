@@ -21,7 +21,6 @@ use crate::updater::{
 };
 
 const STARTUP_CHECK_DELAY: Duration = Duration::from_secs(4);
-const USB_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn ensure_dashboard_origin(webview: &Webview, supervisor: &Supervisor) -> Result<(), String> {
     let url = webview
@@ -101,7 +100,7 @@ async fn install_update(
     updater_state.install(&on_event).await?;
     let sup = Arc::clone(&supervisor);
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        sup.wait_until_idle(USB_IDLE_TIMEOUT);
+        sup.wait_until_idle();
         sup.shutdown();
     })
     .await;

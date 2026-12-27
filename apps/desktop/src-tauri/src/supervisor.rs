@@ -185,9 +185,8 @@ impl Supervisor {
             .is_some_and(|health| health.busy)
     }
 
-    pub fn wait_until_idle(&self, timeout: Duration) {
-        let deadline = Instant::now() + timeout;
-        while self.is_usb_busy() && Instant::now() < deadline {
+    pub fn wait_until_idle(&self) {
+        while self.is_usb_busy() {
             thread::sleep(Duration::from_millis(100));
         }
     }

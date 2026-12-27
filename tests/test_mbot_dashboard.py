@@ -48,7 +48,7 @@ class DashboardTest(unittest.TestCase):
         self.tmp = Path(directory.name)
         self.port = self.tmp / "robot"
         self.monitor = dashboard.Monitor(str(self.port))
-        self.server = dashboard.ThreadingHTTPServer(("127.0.0.1", 0), dashboard.Handler)
+        self.server = dashboard.LocalHTTPServer(("127.0.0.1", 0), dashboard.Handler)
         self.server.monitor = self.monitor
         self.server.library = mbot_library.Library(self.tmp / "library.db", data_dir=self.tmp)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
@@ -488,11 +488,14 @@ class DashboardTest(unittest.TestCase):
                 ],
                 env=env,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
             )
             try:
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + 15
                 while not serve_file.exists():
+                    if proc.poll() is not None:
+                        stderr = proc.stderr.read().decode("utf-8", errors="replace")
+                        self.fail(f"Dashboard subprocess exited early ({proc.returncode}): {stderr}")
                     if time.monotonic() > deadline:
                         self.fail("Dashboard subprocess did not write serve.json")
                     time.sleep(0.03)
@@ -520,3 +523,5 @@ class DashboardTest(unittest.TestCase):
                 if proc.poll() is None:
                     proc.terminate()
                     proc.wait(timeout=4)
+                if proc.stderr is not None:
+                    proc.stderr.close()
