@@ -21,6 +21,29 @@ use crate::provision;
 const READY_TIMEOUT: Duration = Duration::from_secs(20);
 const EXIT_GRACE: Duration = Duration::from_secs(3);
 const TAIL_LINES: usize = 80;
+const MAX_UNREACHABLE_POLLS: u32 = 30;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UsbPoll {
+    Stopped,
+    Idle,
+    Busy,
+    Unreachable,
+}
+
+fn should_continue_waiting(poll: UsbPoll, unreachable_streak: &mut u32) -> bool {
+    match poll {
+        UsbPoll::Stopped | UsbPoll::Idle => false,
+        UsbPoll::Busy => {
+            *unreachable_streak = 0;
+            true
+        }
+        UsbPoll::Unreachable => {
+            *unreachable_streak += 1;
+            *unreachable_streak < MAX_UNREACHABLE_POLLS
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServeInfo {
@@ -176,17 +199,31 @@ impl Supervisor {
             .map(|running| running.info.port)
     }
 
-    pub fn is_usb_busy(&self) -> bool {
+    fn poll_usb_status(&self) -> UsbPoll {
         let info = {
-            let guard = self.running.lock().unwrap();
-            guard.as_ref().map(|running| (running.info.port, running.info.pid))
+            let mut guard = self.running.lock().unwrap();
+            let Some(running) = guard.as_mut() else {
+                return UsbPoll::Stopped;
+            };
+            if running.child.try_wait().ok().flatten().is_some() {
+                return UsbPoll::Stopped;
+            }
+            (running.info.port, running.info.pid)
         };
-        info.and_then(|(port, pid)| fetch_health(port, pid))
-            .is_some_and(|health| health.busy)
+        match fetch_health(info.0, info.1) {
+            Some(HealthStatus { busy: true }) => UsbPoll::Busy,
+            Some(HealthStatus { busy: false }) => UsbPoll::Idle,
+            None => UsbPoll::Unreachable,
+        }
+    }
+
+    pub fn is_usb_busy(&self) -> bool {
+        matches!(self.poll_usb_status(), UsbPoll::Busy | UsbPoll::Unreachable)
     }
 
     pub fn wait_until_idle(&self) {
-        while self.is_usb_busy() {
+        let mut unreachable_streak = 0;
+        while should_continue_waiting(self.poll_usb_status(), &mut unreachable_streak) {
             thread::sleep(Duration::from_millis(100));
         }
     }
@@ -288,6 +325,21 @@ mod tests {
         assert_eq!(parse_health_response(busy, 4242), Some(HealthStatus { busy: true }));
         let fail = "HTTP/1.0 503 Service Unavailable\r\n\r\n{}";
         assert_eq!(parse_health_response(fail, 4242), None);
+    }
+
+    #[test]
+    fn wait_retries_transient_health_failures_until_explicit_idle() {
+        let mut streak = 0;
+        assert!(!should_continue_waiting(UsbPoll::Stopped, &mut streak));
+        assert!(!should_continue_waiting(UsbPoll::Idle, &mut streak));
+        assert!(should_continue_waiting(UsbPoll::Unreachable, &mut streak));
+        assert_eq!(streak, 1);
+        assert!(should_continue_waiting(UsbPoll::Busy, &mut streak));
+        assert_eq!(streak, 0);
+        for _ in 0..MAX_UNREACHABLE_POLLS - 1 {
+            assert!(should_continue_waiting(UsbPoll::Unreachable, &mut streak));
+        }
+        assert!(!should_continue_waiting(UsbPoll::Unreachable, &mut streak));
     }
 
     #[test]
