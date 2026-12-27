@@ -16,8 +16,8 @@ use tauri_plugin_opener::OpenerExt;
 use crate::env::{dev_engine_dir, resolve_resources_dir, uv_sidecar_path, Launcher, Paths};
 use crate::supervisor::{ServeInfo, Supervisor};
 use crate::updater::{
-    classify_install_capability, extract_updater_config, is_writable, InstallCapability,
-    UpdaterService, UpdaterSnapshot,
+    classify_install_capability, extract_updater_config, is_writable, CheckTrigger,
+    InstallCapability, UpdaterService, UpdaterSnapshot,
 };
 
 const STARTUP_CHECK_DELAY: Duration = Duration::from_secs(4);
@@ -56,7 +56,7 @@ async fn check_for_update(
     app: AppHandle,
     state: State<'_, Arc<UpdaterService>>,
 ) -> Result<UpdaterSnapshot, String> {
-    Ok(state.check(&app, false).await)
+    Ok(state.check(&app, CheckTrigger::Manual).await)
 }
 
 #[tauri::command]
@@ -67,7 +67,6 @@ async fn install_update(
     on_event: Channel<UpdaterSnapshot>,
 ) -> Result<(), String> {
     updater_state.install(&on_event).await?;
-    // Release the CyberPi serial port before the new version starts.
     supervisor.shutdown();
     app.restart()
 }
@@ -129,7 +128,7 @@ pub fn run() {
             app.manage(Arc::new(Supervisor::new(paths, launcher)));
 
             let updater = Arc::new(UpdaterService::new(
-                updater_config,
+                updater_config.releases_base_url,
                 install_capability(configured),
                 app.package_info().version.to_string(),
             ));
@@ -138,7 +137,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(STARTUP_CHECK_DELAY);
-                    tauri::async_runtime::block_on(updater.check(&handle, true));
+                    tauri::async_runtime::block_on(updater.check(&handle, CheckTrigger::Startup));
                 });
             }
             Ok(())

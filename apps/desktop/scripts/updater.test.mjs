@@ -131,7 +131,7 @@ describe("dashboard updater", () => {
     for (const [state, text] of [
       [{ status: "idle" }, "v0.1.3"],
       [{ status: "checking" }, "Checking…"],
-      [{ status: "upToDate", checkedAt: 1767355200000 }, "v0.1.3"],
+      [{ status: "upToDate", checkedAtMs: 1767355200000 }, "v0.1.3"],
       [available, "Update v0.2.0"],
       [{ status: "downloading", version: "0.2.0", downloaded: 0, total: null }, "Downloading…"],
       [{ status: "downloading", version: "0.2.0", downloaded: 45, total: 100 }, "Downloading 45%"],
@@ -183,7 +183,7 @@ describe("dashboard updater", () => {
 
   test("Check now reports progress, then the result", async () => {
     const reply = Promise.withResolvers();
-    let state = { status: "upToDate", checkedAt: null };
+    let state = { status: "upToDate", checkedAtMs: null };
     const app = await mount({
       get_updater_state: () => snapshot(state),
       check_for_update: () => reply.promise,

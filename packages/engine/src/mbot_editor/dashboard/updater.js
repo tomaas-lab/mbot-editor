@@ -41,7 +41,7 @@
         view.canCheck = false;
         break;
       case "upToDate": {
-        const time = formatDate(state.checkedAt, {timeStyle: "short"});
+        const time = formatDate(state.checkedAtMs, {timeStyle: "short"});
         view.message = "mBot Editor is up to date." + (time && ` Checked at ${time}.`);
         break;
       }
@@ -168,7 +168,6 @@
 
     refresh().then(() => {
       pill.hidden = false;
-      // The desktop app runs its own silent check a few seconds after launch.
       if (snapshot.state.status === "idle") setTimeout(refresh, STARTUP_REFRESH_MS);
     });
   }

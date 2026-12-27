@@ -1,9 +1,3 @@
-//! In-app updates over the signed `desktop-latest/latest.json` feed.
-//!
-//! `UpdaterService` owns the update state machine. Installs that a package
-//! manager or a read-only volume controls never self-update: they only open the
-//! GitHub release page.
-
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -43,8 +37,7 @@ pub enum UpdateState {
     Idle,
     Checking,
     UpToDate {
-        /// Unix epoch milliseconds.
-        checked_at: Option<u64>,
+        checked_at_ms: Option<u64>,
     },
     Available {
         version: String,
@@ -170,7 +163,6 @@ struct DownloadProgress {
 }
 
 impl DownloadProgress {
-    /// Adds a chunk and returns the byte count when it is worth reporting.
     fn advance(&mut self, chunk: u64, total: Option<u64>, now: Instant) -> Option<u64> {
         self.downloaded += chunk;
         let due = match self.reported {
@@ -188,23 +180,79 @@ impl DownloadProgress {
     }
 }
 
-/// `pending` is set only while `state` is `Available`.
-struct Session {
-    state: UpdateState,
-    pending: Option<Update>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckTrigger {
+    Startup,
+    Manual,
 }
 
-impl From<UpdateState> for Session {
-    fn from(state: UpdateState) -> Self {
-        Self {
-            state,
-            pending: None,
+enum Session {
+    Idle,
+    Checking,
+    UpToDate {
+        checked_at_ms: Option<u64>,
+    },
+    Available {
+        version: String,
+        notes: Option<String>,
+        pub_date: Option<String>,
+        release_url: String,
+        update: Box<Update>,
+    },
+    Downloading {
+        version: String,
+        downloaded: u64,
+        total: Option<u64>,
+    },
+    Installing {
+        version: String,
+    },
+    Error {
+        message: String,
+    },
+}
+
+impl Session {
+    fn to_state(&self) -> UpdateState {
+        match self {
+            Self::Idle => UpdateState::Idle,
+            Self::Checking => UpdateState::Checking,
+            Self::UpToDate { checked_at_ms } => UpdateState::UpToDate {
+                checked_at_ms: *checked_at_ms,
+            },
+            Self::Available {
+                version,
+                notes,
+                pub_date,
+                release_url,
+                ..
+            } => UpdateState::Available {
+                version: version.clone(),
+                notes: notes.clone(),
+                pub_date: pub_date.clone(),
+                release_url: release_url.clone(),
+            },
+            Self::Downloading {
+                version,
+                downloaded,
+                total,
+            } => UpdateState::Downloading {
+                version: version.clone(),
+                downloaded: *downloaded,
+                total: *total,
+            },
+            Self::Installing { version } => UpdateState::Installing {
+                version: version.clone(),
+            },
+            Self::Error { message } => UpdateState::Error {
+                message: message.clone(),
+            },
         }
     }
 }
 
 pub struct UpdaterService {
-    config: UpdaterConfig,
+    releases_base_url: String,
     capability: InstallCapability,
     current_version: String,
     session: Mutex<Session>,
@@ -212,15 +260,15 @@ pub struct UpdaterService {
 
 impl UpdaterService {
     pub fn new(
-        config: UpdaterConfig,
+        releases_base_url: String,
         capability: InstallCapability,
         current_version: String,
     ) -> Self {
         Self {
-            config,
+            releases_base_url,
             capability,
             current_version,
-            session: Mutex::new(UpdateState::Idle.into()),
+            session: Mutex::new(Session::Idle),
         }
     }
 
@@ -234,71 +282,69 @@ impl UpdaterService {
             can_install: manual_reason.is_none(),
             manual_reason,
             release_page_url: self.release_page_url(None),
-            state: self.session.lock().unwrap().state.clone(),
+            state: self.session.lock().unwrap().to_state(),
         }
     }
 
-    /// Only ever returns a page under the configured releases URL.
     pub fn release_page_url(&self, version: Option<&str>) -> String {
-        let base = &self.config.releases_base_url;
+        let base = &self.releases_base_url;
         version
             .and_then(|version| release_url_for_version(base, version))
             .unwrap_or_else(|| format!("{base}/latest"))
     }
 
-    /// A `silent` check only runs from `Idle` and returns there when it fails,
-    /// so an offline launch shows no error.
-    pub async fn check(&self, app: &AppHandle, silent: bool) -> UpdaterSnapshot {
-        if self.begin_check(silent) {
+    pub async fn check(&self, app: &AppHandle, trigger: CheckTrigger) -> UpdaterSnapshot {
+        if self.begin_check(trigger) {
             let session = match fetch_update(app).await {
-                Ok(Some(update)) => Session {
-                    state: self.available(&update),
-                    pending: Some(update),
+                Ok(Some(update)) => self.available(update),
+                Ok(None) => Session::UpToDate {
+                    checked_at_ms: now_millis(),
                 },
-                Ok(None) => UpdateState::UpToDate {
-                    checked_at: now_millis(),
-                }
-                .into(),
-                Err(_) if silent => UpdateState::Idle.into(),
-                Err(err) => UpdateState::Error {
+                Err(_) if trigger == CheckTrigger::Startup => Session::Idle,
+                Err(err) => Session::Error {
                     message: format!("Unable to check for updates: {err}"),
-                }
-                .into(),
+                },
             };
             *self.session.lock().unwrap() = session;
         }
         self.snapshot()
     }
 
-    fn begin_check(&self, silent: bool) -> bool {
-        // The updater plugin is not registered without a configuration.
-        if !self.config.configured {
+    fn begin_check(&self, trigger: CheckTrigger) -> bool {
+        if self.capability
+            == (InstallCapability::ManualOnly {
+                reason: ManualReason::NotConfigured,
+            })
+        {
             return false;
         }
         let mut session = self.session.lock().unwrap();
-        let allowed = match session.state {
-            UpdateState::Checking
-            | UpdateState::Downloading { .. }
-            | UpdateState::Installing { .. } => false,
-            UpdateState::Idle => true,
-            _ => !silent,
+        let allowed = match *session {
+            Session::Checking | Session::Downloading { .. } | Session::Installing { .. } => false,
+            Session::Idle => true,
+            _ => trigger == CheckTrigger::Manual,
         };
         if allowed {
-            *session = UpdateState::Checking.into();
+            *session = Session::Checking;
         }
         allowed
     }
 
-    fn available(&self, update: &Update) -> UpdateState {
-        UpdateState::Available {
-            version: update.version.clone(),
-            notes: update.body.clone(),
-            pub_date: update
-                .raw_json
-                .get("pub_date")
-                .and_then(|value| value.as_str())
-                .map(ToString::to_string),
-            release_url: self.release_page_url(Some(&update.version)),
+    fn available(&self, update: Update) -> Session {
+        let version = update.version.clone();
+        let notes = update.body.clone();
+        let pub_date = update
+            .raw_json
+            .get("pub_date")
+            .and_then(|value| value.as_str())
+            .map(ToString::to_string);
+        let release_url = self.release_page_url(Some(&version));
+        Session::Available {
+            version,
+            notes,
+            pub_date,
+            release_url,
+            update: Box::new(update),
         }
     }
 
@@ -306,8 +352,8 @@ impl UpdaterService {
         let update = self.begin_install()?;
         let _ = on_event.send(self.snapshot());
 
-        let publish = |state: UpdateState| {
-            *self.session.lock().unwrap() = state.into();
+        let publish = |next: Session| {
+            *self.session.lock().unwrap() = next;
             let _ = on_event.send(self.snapshot());
         };
         let version = &update.version;
@@ -317,7 +363,7 @@ impl UpdaterService {
                 |chunk, total| {
                     if let Some(downloaded) = progress.advance(chunk as u64, total, Instant::now())
                     {
-                        publish(UpdateState::Downloading {
+                        publish(Session::Downloading {
                             version: version.clone(),
                             downloaded,
                             total,
@@ -325,7 +371,7 @@ impl UpdaterService {
                     }
                 },
                 || {
-                    publish(UpdateState::Installing {
+                    publish(Session::Installing {
                         version: version.clone(),
                     })
                 },
@@ -333,7 +379,7 @@ impl UpdaterService {
             .await
             .map_err(|err| {
                 let message = format!("Unable to install the update: {err}");
-                publish(UpdateState::Error {
+                publish(Session::Error {
                     message: message.clone(),
                 });
                 message
@@ -348,16 +394,22 @@ impl UpdaterService {
             );
         }
         let mut session = self.session.lock().unwrap();
-        let update = session
-            .pending
-            .take()
-            .ok_or("No pending update available. Check for updates first.")?;
-        session.state = UpdateState::Downloading {
-            version: update.version.clone(),
+        if !matches!(*session, Session::Available { .. }) {
+            return Err("No pending update available. Check for updates first.".to_string());
+        }
+        let prev = std::mem::replace(&mut *session, Session::Idle);
+        let Session::Available {
+            version, update, ..
+        } = prev
+        else {
+            unreachable!();
+        };
+        *session = Session::Downloading {
+            version,
             downloaded: 0,
             total: None,
         };
-        Ok(update)
+        Ok(*update)
     }
 }
 
@@ -385,12 +437,8 @@ mod tests {
         json!({"plugins": {"updater": {"pubkey": pubkey, "endpoints": [endpoint]}}}).to_string()
     }
 
-    fn service(capability: InstallCapability, configured: bool) -> UpdaterService {
-        let config = UpdaterConfig {
-            configured,
-            releases_base_url: BASE.to_string(),
-        };
-        UpdaterService::new(config, capability, "0.1.3".to_string())
+    fn service(capability: InstallCapability) -> UpdaterService {
+        UpdaterService::new(BASE.to_string(), capability, "0.1.3".to_string())
     }
 
     fn manual(reason: ManualReason) -> InstallCapability {
@@ -460,7 +508,7 @@ mod tests {
 
     #[test]
     fn release_page_falls_back_to_the_latest_release() {
-        let service = service(InstallCapability::SelfUpdate, true);
+        let service = service(InstallCapability::SelfUpdate);
         let latest = format!("{BASE}/latest");
         assert_eq!(service.release_page_url(None), latest);
         assert_eq!(
@@ -575,7 +623,7 @@ mod tests {
 
     #[test]
     fn snapshots_serialize_to_the_dashboard_contract() {
-        let mut snapshot = service(manual(ManualReason::ReadOnlyLocation), true).snapshot();
+        let mut snapshot = service(manual(ManualReason::ReadOnlyLocation)).snapshot();
         assert_eq!(
             serde_json::to_value(&snapshot).unwrap(),
             json!({
@@ -587,14 +635,14 @@ mod tests {
             })
         );
 
-        snapshot = service(InstallCapability::SelfUpdate, true).snapshot();
+        snapshot = service(InstallCapability::SelfUpdate).snapshot();
         for (state, expected) in [
             (UpdateState::Checking, json!({"status": "checking"})),
             (
                 UpdateState::UpToDate {
-                    checked_at: Some(1_700_000_000_000),
+                    checked_at_ms: Some(1_700_000_000_000),
                 },
-                json!({"status": "upToDate", "checkedAt": 1_700_000_000_000_u64}),
+                json!({"status": "upToDate", "checkedAtMs": 1_700_000_000_000_u64}),
             ),
             (
                 UpdateState::Available {
@@ -641,35 +689,44 @@ mod tests {
     }
 
     #[test]
-    fn checks_never_overlap_and_silent_checks_only_start_from_idle() {
-        let start_from = |state: UpdateState, silent: bool| {
-            let service = service(InstallCapability::SelfUpdate, true);
-            *service.session.lock().unwrap() = state.into();
-            service.begin_check(silent)
+    fn checks_never_overlap_and_startup_checks_only_start_from_idle() {
+        let start_from = |initial: Session, trigger: CheckTrigger| {
+            let service = service(InstallCapability::SelfUpdate);
+            *service.session.lock().unwrap() = initial;
+            service.begin_check(trigger)
         };
         let version = || "0.2.0".to_string();
-        for silent in [false, true] {
-            assert!(start_from(UpdateState::Idle, silent));
-            assert!(!start_from(UpdateState::Checking, silent));
+        for trigger in [CheckTrigger::Manual, CheckTrigger::Startup] {
+            assert!(start_from(Session::Idle, trigger));
+            assert!(!start_from(Session::Checking, trigger));
             assert!(!start_from(
-                UpdateState::Downloading {
+                Session::Downloading {
                     version: version(),
                     downloaded: 0,
                     total: None
                 },
-                silent
+                trigger
             ));
             assert!(!start_from(
-                UpdateState::Installing { version: version() },
-                silent
+                Session::Installing { version: version() },
+                trigger
             ));
         }
-        let up_to_date = UpdateState::UpToDate { checked_at: None };
-        assert!(start_from(up_to_date.clone(), false));
-        assert!(!start_from(up_to_date, true));
+        assert!(start_from(
+            Session::UpToDate {
+                checked_at_ms: None
+            },
+            CheckTrigger::Manual
+        ));
+        assert!(!start_from(
+            Session::UpToDate {
+                checked_at_ms: None
+            },
+            CheckTrigger::Startup
+        ));
 
-        let unconfigured = service(manual(ManualReason::NotConfigured), false);
-        assert!(!unconfigured.begin_check(false));
+        let unconfigured = service(manual(ManualReason::NotConfigured));
+        assert!(!unconfigured.begin_check(CheckTrigger::Manual));
         assert_eq!(unconfigured.snapshot().state, UpdateState::Idle);
     }
 
@@ -679,7 +736,7 @@ mod tests {
             manual(ManualReason::PackagedInstall),
             InstallCapability::SelfUpdate,
         ] {
-            let service = service(capability, true);
+            let service = service(capability);
             assert!(service.begin_install().is_err());
             assert_eq!(service.snapshot().state, UpdateState::Idle);
         }
