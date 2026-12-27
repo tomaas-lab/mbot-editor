@@ -12,11 +12,13 @@
   <script defer src="/vendor/codemirror.min.js"></script>
   <link rel="stylesheet" href="/library.css">
   <link rel="stylesheet" href="/slots.css">
+  <link rel="stylesheet" href="/updater.css">
   <script defer src="/slots.js"></script>
   <script defer src="/library.js"></script>
   <script defer src="/editor.js"></script>
   <script defer src="/advanced.js"></script>
   <script defer src="/dashboard.js"></script>
+  <script defer src="/updater.js"></script>
 </head>
 <body>
   <header>
@@ -40,6 +42,7 @@
       </div>
       <div class="actions">
         <div id="status" role="status">Connecting…</div>
+        <button id="app-update" type="button" aria-haspopup="dialog" title="App updates" hidden></button>
         <button id="pause" type="button">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path id="pauseIcon" d="M4 3h3v10H4zm5 0h3v10H9z" fill="currentColor"/>
@@ -124,6 +127,26 @@
           <button value="cancel" formnovalidate>Cancel</button>
           <button id="lib-confirm" class="lib-primary" value="ok"></button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="update-dialog" aria-labelledby="update-title">
+      <h2 id="update-title">App updates</h2>
+      <p id="update-current"></p>
+      <p id="update-status" role="status"></p>
+      <p id="update-error" role="alert" hidden></p>
+      <progress id="update-bar" max="100" aria-label="Update progress" hidden></progress>
+      <p id="update-bytes" hidden></p>
+      <p id="update-date" hidden></p>
+      <pre id="update-notes" tabindex="0" aria-label="Release notes" hidden></pre>
+      <p id="update-draft-warning" role="alert" hidden></p>
+      <p id="update-hint" hidden></p>
+      <form method="dialog" class="lib-buttons">
+        <button id="update-notes-link" type="button">Release notes</button>
+        <button id="update-check" type="button">Check now</button>
+        <button value="close" autofocus>Close</button>
+        <button id="update-install" class="lib-primary" type="button" hidden>Install and restart</button>
+        <button id="update-release" class="lib-primary" type="button" hidden>Open release page</button>
       </form>
     </dialog>
 

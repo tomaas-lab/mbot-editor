@@ -18,6 +18,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import socketserver
 
 from . import __version__, library as mbot_library, mblock, upload as mbot_upload, usb as mbot_usb
 
@@ -35,6 +36,8 @@ FILES = {
     "/slots.css": ("slots.css", "text/css"),
     "/editor.js": ("editor.js", "text/javascript"),
     "/editor.css": ("editor.css", "text/css"),
+    "/updater.js": ("updater.js", "text/javascript"),
+    "/updater.css": ("updater.css", "text/css"),
     "/vendor/codemirror.min.js": ("vendor/codemirror.min.js", "text/javascript"),
     "/vendor/codemirror.css": ("vendor/codemirror.css", "text/css"),
     "/robot.svg": ("robot.svg", "image/svg+xml"),
@@ -228,6 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 "version": __version__,
                 "pid": os.getpid(),
                 "port": self.server.server_port,
+                "busy": self.server.monitor.editor.locked(),
             })
             return
         if self.path in FILES:
@@ -313,12 +317,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        # The desktop app's webview calls Tauri commands through these IPC endpoints.
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
     def log_message(self, format, *args):
         pass
+
+
+class LocalHTTPServer(ThreadingHTTPServer):
+    daemon_threads = False
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = host
+        self.server_port = port
 
 
 def write_serve_file(path: Path, port: int, app_pid: int) -> None:
@@ -339,7 +355,7 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--serve-file", type=Path, help="write connection metadata JSON once bound")
     parser.add_argument("--app-pid", type=int, default=0, help="parent desktop app PID (0 when launched manually)")
     args = parser.parse_args(argv)
-    with ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler) as server:
+    with LocalHTTPServer(("127.0.0.1", args.http_port), Handler) as server:
         server.monitor = Monitor(args.port)
         server.library = mbot_library.Library()
         worker = threading.Thread(target=server.monitor.run)

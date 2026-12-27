@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-boot-engine"
+description = "Lets the bundled splash screen start the local engine."
+commands.allow = ["boot_engine"]

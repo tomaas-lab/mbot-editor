@@ -3,11 +3,13 @@ import json
 import os
 import select
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 from urllib.error import HTTPError
@@ -46,7 +48,7 @@ class DashboardTest(unittest.TestCase):
         self.tmp = Path(directory.name)
         self.port = self.tmp / "robot"
         self.monitor = dashboard.Monitor(str(self.port))
-        self.server = dashboard.ThreadingHTTPServer(("127.0.0.1", 0), dashboard.Handler)
+        self.server = dashboard.LocalHTTPServer(("127.0.0.1", 0), dashboard.Handler)
         self.server.monitor = self.monitor
         self.server.library = mbot_library.Library(self.tmp / "library.db", data_dir=self.tmp)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
@@ -79,9 +81,14 @@ class DashboardTest(unittest.TestCase):
     def test_only_dashboard_assets_and_guarded_get_routes_are_served(self):
         for path in ("/", "/style.css", "/dashboard.js", "/advanced.js", "/advanced.css", "/robot.svg",
                      "/library.js", "/library.css", "/slots.js", "/slots.css",
-                     "/editor.js", "/editor.css", "/vendor/codemirror.min.js", "/vendor/codemirror.css"):
+                     "/editor.js", "/editor.css", "/vendor/codemirror.min.js", "/vendor/codemirror.css",
+                     "/updater.js", "/updater.css"):
             with urlopen(self.url + path, timeout=2) as response:
                 self.assertTrue(response.read())
+                self.assertEqual(
+                    response.headers["Content-Security-Policy"],
+                    "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none'",
+                )
         for path, code in (("/../mbot_usb.py", 404), ("/api/state", 403), ("/api/advanced", 403)):
             with self.assertRaises(HTTPError) as error:
                 urlopen(self.url + path, timeout=2)
@@ -92,6 +99,7 @@ class DashboardTest(unittest.TestCase):
             self.assertEqual(health["status"], "ok")
             self.assertEqual(health["port"], self.server.server_port)
             self.assertEqual(health["pid"], os.getpid())
+            self.assertIs(health["busy"], False)
         self.assertEqual(self.state(), {})
 
     @contextlib.contextmanager
@@ -448,3 +456,72 @@ class DashboardTest(unittest.TestCase):
             self.assertIn("token", self.post("target", {"source": "pass", "slot": 2}))
         with self.robot(25, {**SLOT_CONFIG, "__import__('config').read_config('run_file_name')": "main1.py"}):
             self.post("target", {"source": "pass", "slot": 2}, 422)
+
+    def test_sigterm_waits_for_active_upload_to_complete(self):
+        packets = []
+        receive = file_receiver(packets)
+        started = threading.Event()
+
+        def slow_receiver(frame):
+            reply = receive(frame)
+            if len(packets) > 1:
+                started.set()
+                time.sleep(0.01)
+            return reply
+
+        serve_file = self.tmp / "serve.json"
+        env = dict(os.environ, MBOT_EDITOR_HOME=str(self.tmp))
+        engine_src = str(Path(__file__).resolve().parent.parent / "packages" / "engine" / "src")
+        env["PYTHONPATH"] = engine_src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        with self.robot(33, SLOT_CONFIG, transfer=slow_receiver):
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "mbot_editor.dashboard",
+                    "--port",
+                    str(self.port),
+                    "--http-port",
+                    "0",
+                    "--serve-file",
+                    str(serve_file),
+                ],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                deadline = time.monotonic() + 15
+                while not serve_file.exists():
+                    if proc.poll() is not None:
+                        stderr = proc.stderr.read().decode("utf-8", errors="replace")
+                        self.fail(f"Dashboard subprocess exited early ({proc.returncode}): {stderr}")
+                    if time.monotonic() > deadline:
+                        self.fail("Dashboard subprocess did not write serve.json")
+                    time.sleep(0.03)
+                sub_url = json.loads(serve_file.read_text(encoding="utf-8"))["url"].rstrip("/")
+                orig_url = self.url
+                self.url = sub_url
+                try:
+                    source = "#" + ("a" * 6000) + "\n"
+                    target = self.post("target", {"source": source})
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        future = pool.submit(self.post, "upload", {"source": source, "token": target["token"]})
+                        self.assertTrue(started.wait(3))
+                        with urlopen(sub_url + "/api/health", timeout=2) as response:
+                            self.assertIs(json.load(response)["busy"], True)
+                        proc.terminate()
+                        result = future.result(timeout=5)
+                finally:
+                    self.url = orig_url
+                self.assertEqual(proc.wait(timeout=5), 0)
+                self.assertEqual(result["size"], len(source.encode("utf-8")))
+                announced = struct.unpack_from("<I", packets[0], 7)[0]
+                received = sum(len(chunk) - 10 for chunk in packets[1:])
+                self.assertEqual(received, announced)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=4)
+                if proc.stderr is not None:
+                    proc.stderr.close()
