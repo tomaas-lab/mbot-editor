@@ -102,6 +102,10 @@
       setText("update-error", view.error || actionError);
       setText("update-date", view.date && `Released ${view.date}`);
       setText("update-notes", view.notes);
+      const draftWarning = view.action === "install" && window.pythonEditor?.hasUnsavedDraft?.()
+        ? "You have unsaved changes in the Python editor. Save them in the Library before restarting."
+        : "";
+      setText("update-draft-warning", draftWarning);
       setText("update-hint", view.hint);
       setText("update-bytes", view.progress?.text ?? "");
       const bar = byId("update-bar");

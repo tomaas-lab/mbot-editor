@@ -246,7 +246,10 @@ cyberpi.display.show_label(message, 16, 8, 40, index=1)
   get("check").onclick = () => run(() => verify(false));
   get("send").onclick = () => run(() => verify(true));
   controls();
-  return {
+  const api = {
+    hasUnsavedDraft() {
+      return dirty;
+    },
     updated(previous, saved) {
       if (record?.id !== saved.id || record.version !== previous.version) return;
       if (saved.archived) {
@@ -264,4 +267,6 @@ cyberpi.display.show_label(message, 16, 8, 40, index=1)
       return run(() => replace(program.source, program.name + ".py", item, destination));
     }
   };
+  window.pythonEditor = api;
+  return api;
 })();

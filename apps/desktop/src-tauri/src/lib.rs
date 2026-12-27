@@ -10,17 +10,29 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::utils::{config::BundleType, platform::bundle_type};
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Manager, RunEvent, State, Webview};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::env::{dev_engine_dir, resolve_resources_dir, uv_sidecar_path, Launcher, Paths};
 use crate::supervisor::{ServeInfo, Supervisor};
 use crate::updater::{
-    classify_install_capability, extract_updater_config, is_writable, CheckTrigger,
-    InstallCapability, UpdaterService, UpdaterSnapshot,
+    classify_install_capability, extract_updater_config, is_allowed_dashboard_url, is_writable,
+    CheckTrigger, InstallCapability, UpdaterService, UpdaterSnapshot,
 };
 
 const STARTUP_CHECK_DELAY: Duration = Duration::from_secs(4);
+const USB_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn ensure_dashboard_origin(webview: &Webview, supervisor: &Supervisor) -> Result<(), String> {
+    let url = webview
+        .url()
+        .map_err(|err| format!("Unable to verify webview origin: {err}"))?;
+    if is_allowed_dashboard_url(&url, supervisor.current_port()) {
+        Ok(())
+    } else {
+        Err("Updater commands are only available to the active local dashboard.".to_string())
+    }
+}
 
 #[derive(Clone, Serialize)]
 struct BootEvent {
@@ -47,36 +59,64 @@ async fn boot_engine(
 }
 
 #[tauri::command]
-fn get_updater_state(state: State<'_, Arc<UpdaterService>>) -> UpdaterSnapshot {
-    state.snapshot()
+fn get_updater_state(
+    webview: Webview,
+    supervisor: State<'_, Arc<Supervisor>>,
+    state: State<'_, Arc<UpdaterService>>,
+) -> Result<UpdaterSnapshot, String> {
+    ensure_dashboard_origin(&webview, &supervisor)?;
+    Ok(state.snapshot())
 }
 
 #[tauri::command]
 async fn check_for_update(
+    webview: Webview,
     app: AppHandle,
+    supervisor: State<'_, Arc<Supervisor>>,
     state: State<'_, Arc<UpdaterService>>,
 ) -> Result<UpdaterSnapshot, String> {
+    ensure_dashboard_origin(&webview, &supervisor)?;
     Ok(state.check(&app, CheckTrigger::Manual).await)
 }
 
 #[tauri::command]
 async fn install_update(
+    webview: Webview,
     app: AppHandle,
     updater_state: State<'_, Arc<UpdaterService>>,
     supervisor: State<'_, Arc<Supervisor>>,
     on_event: Channel<UpdaterSnapshot>,
 ) -> Result<(), String> {
+    ensure_dashboard_origin(&webview, &supervisor)?;
+    let sup = Arc::clone(&supervisor);
+    let busy = tauri::async_runtime::spawn_blocking(move || sup.is_usb_busy())
+        .await
+        .map_err(|err| format!("Unable to check USB status: {err}"))?;
+    if busy {
+        return Err(
+            "A USB operation is in progress. Wait for it to finish before installing the update."
+                .to_string(),
+        );
+    }
     updater_state.install(&on_event).await?;
-    supervisor.shutdown();
+    let sup = Arc::clone(&supervisor);
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        sup.wait_until_idle(USB_IDLE_TIMEOUT);
+        sup.shutdown();
+    })
+    .await;
     app.restart()
 }
 
 #[tauri::command]
 fn open_release_page(
+    webview: Webview,
     app: AppHandle,
+    supervisor: State<'_, Arc<Supervisor>>,
     state: State<'_, Arc<UpdaterService>>,
     version: Option<String>,
 ) -> Result<(), String> {
+    ensure_dashboard_origin(&webview, &supervisor)?;
     app.opener()
         .open_url(state.release_page_url(version.as_deref()), None::<&str>)
         .map_err(|err| format!("Unable to open the release page: {err}"))

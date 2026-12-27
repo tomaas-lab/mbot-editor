@@ -230,6 +230,7 @@ class Handler(BaseHTTPRequestHandler):
                 "version": __version__,
                 "pid": os.getpid(),
                 "port": self.server.server_port,
+                "busy": self.server.monitor.editor.locked(),
             })
             return
         if self.path in FILES:
@@ -344,6 +345,7 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--app-pid", type=int, default=0, help="parent desktop app PID (0 when launched manually)")
     args = parser.parse_args(argv)
     with ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler) as server:
+        server.daemon_threads = False
         server.monitor = Monitor(args.port)
         server.library = mbot_library.Library()
         worker = threading.Thread(target=server.monitor.run)

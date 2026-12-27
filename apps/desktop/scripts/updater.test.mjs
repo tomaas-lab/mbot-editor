@@ -45,7 +45,7 @@ function pageElements() {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-async function mount(commands) {
+async function mount(commands, extras = {}) {
   const elements = pageElements();
   const calls = [];
   const timers = new Map();
@@ -63,8 +63,9 @@ async function mount(commands) {
       return elements.get(id);
     },
   };
+  const win = commands ? { __TAURI__: { core: { invoke, Channel } }, ...extras } : { ...extras };
   new Function("window", "document", "setTimeout", "clearTimeout", script)(
-    commands ? { __TAURI__: { core: { invoke, Channel } } } : {},
+    win,
     document,
     (callback, delay) => {
       timers.set(nextTimer, { callback, at: now + delay });
@@ -263,6 +264,20 @@ describe("dashboard updater", () => {
     const settled = app.count("get_updater_state");
     await app.advance(60_000);
     expect(app.count("get_updater_state")).toBe(settled);
+  });
+
+  test("warns before restarting when the Python editor has unsaved changes", async () => {
+    let dirty = true;
+    const app = await mount(
+      { get_updater_state: () => snapshot(available) },
+      { pythonEditor: { hasUnsavedDraft: () => dirty } },
+    );
+    expect(app.byId("update-draft-warning").hidden).toBe(false);
+    expect(app.byId("update-draft-warning").textContent).toMatch(/unsaved changes/i);
+
+    dirty = false;
+    await app.click("app-update");
+    expect(app.byId("update-draft-warning").hidden).toBe(true);
   });
 
   test("polling gives up on a check that never ends", async () => {

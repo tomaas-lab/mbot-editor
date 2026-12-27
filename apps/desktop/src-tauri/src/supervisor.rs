@@ -168,6 +168,30 @@ impl Supervisor {
         ))
     }
 
+    pub fn current_port(&self) -> Option<u16> {
+        self.running
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|running| running.info.port)
+    }
+
+    pub fn is_usb_busy(&self) -> bool {
+        let info = {
+            let guard = self.running.lock().unwrap();
+            guard.as_ref().map(|running| (running.info.port, running.info.pid))
+        };
+        info.and_then(|(port, pid)| fetch_health(port, pid))
+            .is_some_and(|health| health.busy)
+    }
+
+    pub fn wait_until_idle(&self, timeout: Duration) {
+        let deadline = Instant::now() + timeout;
+        while self.is_usb_busy() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     pub fn shutdown(&self) {
         let mut guard = self.running.lock().unwrap();
         if let Some(mut running) = guard.take() {
@@ -193,38 +217,43 @@ fn read_serve_file(path: &Path) -> Option<ServeInfo> {
     serde_json::from_str(&text).ok()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct HealthStatus {
+    busy: bool,
+}
+
 fn probe_health(port: u16, expected_pid: u32) -> bool {
+    fetch_health(port, expected_pid).is_some()
+}
+
+fn fetch_health(port: u16, expected_pid: u32) -> Option<HealthStatus> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(400)) else {
-        return false;
-    };
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(400)).ok()?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
     let request = format!(
         "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     );
-    if stream.write_all(request.as_bytes()).is_err() {
-        return false;
-    }
+    stream.write_all(request.as_bytes()).ok()?;
     let mut response = String::new();
-    if stream.read_to_string(&mut response).is_err() {
-        return false;
-    }
+    stream.read_to_string(&mut response).ok()?;
     parse_health_response(&response, expected_pid)
 }
 
-fn parse_health_response(response: &str, expected_pid: u32) -> bool {
-    let Some((head, body)) = response.split_once("\r\n\r\n") else {
-        return false;
-    };
+fn parse_health_response(response: &str, expected_pid: u32) -> Option<HealthStatus> {
+    let (head, body) = response.split_once("\r\n\r\n")?;
     if !head.starts_with("HTTP/1.0 200") && !head.starts_with("HTTP/1.1 200") {
-        return false;
+        return None;
     }
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
-        return false;
-    };
-    value.get("status").and_then(|v| v.as_str()) == Some("ok")
-        && value.get("pid").and_then(|v| v.as_u64()) == Some(u64::from(expected_pid))
+    let value = serde_json::from_str::<serde_json::Value>(body).ok()?;
+    let ok = value.get("status").and_then(|v| v.as_str()) == Some("ok")
+        && value.get("pid").and_then(|v| v.as_u64()) == Some(u64::from(expected_pid));
+    ok.then(|| HealthStatus {
+        busy: value
+            .get("busy")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+    })
 }
 
 fn stop_child(child: &mut Child) -> std::io::Result<()> {
@@ -254,10 +283,12 @@ mod tests {
     #[test]
     fn parses_valid_health_response() {
         let ok = "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"status\":\"ok\",\"pid\":4242,\"port\":8765}";
-        assert!(parse_health_response(ok, 4242));
-        assert!(!parse_health_response(ok, 9999));
+        assert_eq!(parse_health_response(ok, 4242), Some(HealthStatus { busy: false }));
+        assert_eq!(parse_health_response(ok, 9999), None);
+        let busy = "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"status\":\"ok\",\"pid\":4242,\"port\":8765,\"busy\":true}";
+        assert_eq!(parse_health_response(busy, 4242), Some(HealthStatus { busy: true }));
         let fail = "HTTP/1.0 503 Service Unavailable\r\n\r\n{}";
-        assert!(!parse_health_response(fail, 4242));
+        assert_eq!(parse_health_response(fail, 4242), None);
     }
 
     #[test]

@@ -97,6 +97,13 @@ pub fn extract_updater_config(tauri_conf_json: &str) -> UpdaterConfig {
     }
 }
 
+pub fn is_allowed_dashboard_url(url: &Url, expected_port: Option<u16>) -> bool {
+    expected_port.is_some()
+        && url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1")
+        && url.port() == expected_port
+}
+
 pub fn release_url_for_version(releases_base: &str, version: &str) -> Option<String> {
     let clean = version.strip_prefix('v').unwrap_or(version);
     let valid = !clean.is_empty()
@@ -477,6 +484,31 @@ mod tests {
             assert!(!config.configured);
             assert_eq!(config.releases_base_url, DEFAULT_RELEASES_URL);
         }
+    }
+
+    #[test]
+    fn dashboard_origin_requires_the_exact_supervisor_port() {
+        let url = |raw: &str| Url::parse(raw).unwrap();
+        assert!(is_allowed_dashboard_url(
+            &url("http://127.0.0.1:43210/"),
+            Some(43210)
+        ));
+        assert!(is_allowed_dashboard_url(
+            &url("http://127.0.0.1:43210/#python"),
+            Some(43210)
+        ));
+        for raw in [
+            "http://127.0.0.1:43211/",
+            "http://localhost:43210/",
+            "https://127.0.0.1:43210/",
+            "http://example.com:43210/",
+        ] {
+            assert!(!is_allowed_dashboard_url(&url(raw), Some(43210)), "{raw}");
+        }
+        assert!(!is_allowed_dashboard_url(
+            &url("http://127.0.0.1:43210/"),
+            None
+        ));
     }
 
     #[test]
