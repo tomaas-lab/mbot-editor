@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-updater-commands"
+description = "Lets the dashboard check for, install, and link to app updates."
+commands.allow = ["get_updater_state", "check_for_update", "install_update", "open_release_page"]
