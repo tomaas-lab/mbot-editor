@@ -79,9 +79,14 @@ class DashboardTest(unittest.TestCase):
     def test_only_dashboard_assets_and_guarded_get_routes_are_served(self):
         for path in ("/", "/style.css", "/dashboard.js", "/advanced.js", "/advanced.css", "/robot.svg",
                      "/library.js", "/library.css", "/slots.js", "/slots.css",
-                     "/editor.js", "/editor.css", "/vendor/codemirror.min.js", "/vendor/codemirror.css"):
+                     "/editor.js", "/editor.css", "/vendor/codemirror.min.js", "/vendor/codemirror.css",
+                     "/updater.js", "/updater.css"):
             with urlopen(self.url + path, timeout=2) as response:
                 self.assertTrue(response.read())
+                self.assertEqual(
+                    response.headers["Content-Security-Policy"],
+                    "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none'",
+                )
         for path, code in (("/../mbot_usb.py", 404), ("/api/state", 403), ("/api/advanced", 403)):
             with self.assertRaises(HTTPError) as error:
                 urlopen(self.url + path, timeout=2)

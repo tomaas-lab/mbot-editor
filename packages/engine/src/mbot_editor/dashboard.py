@@ -35,6 +35,8 @@ FILES = {
     "/slots.css": ("slots.css", "text/css"),
     "/editor.js": ("editor.js", "text/javascript"),
     "/editor.css": ("editor.css", "text/css"),
+    "/updater.js": ("updater.js", "text/javascript"),
+    "/updater.css": ("updater.css", "text/css"),
     "/vendor/codemirror.min.js": ("vendor/codemirror.min.js", "text/javascript"),
     "/vendor/codemirror.css": ("vendor/codemirror.css", "text/css"),
     "/robot.svg": ("robot.svg", "image/svg+xml"),
@@ -313,7 +315,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        # The desktop app's webview calls Tauri commands through these IPC endpoints.
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 

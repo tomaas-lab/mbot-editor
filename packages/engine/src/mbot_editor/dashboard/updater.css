@@ -1,0 +1,61 @@
+#app-update {
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid #d5deea;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#app-update:hover { background: #f3f6fa }
+#app-update:is([data-status=downloading], [data-status=installing]) { background: #edf4ff; border-color: transparent; color: var(--blue) }
+#app-update[data-status=available] { background: var(--blue); border-color: transparent; color: white }
+#app-update[data-status=available]:hover { filter: brightness(.94) }
+#app-update[data-status=available]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+#update-dialog {
+  width: min(520px, 92%);
+  padding: 24px;
+  border: none;
+  border-radius: 18px;
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#update-dialog::backdrop { background: #14223c77 }
+#update-dialog p { margin-top: 10px; color: #53637e; font-size: 14px }
+#update-dialog #update-status { margin-top: 16px; color: var(--ink); font-size: 15px; font-weight: 600 }
+#update-dialog #update-status[data-status=upToDate] { color: var(--green) }
+#update-dialog #update-error { padding: 12px; border-radius: 9px; background: #ffede1; color: #842b1a }
+#update-notes {
+  max-height: 220px;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow-y: auto;
+  border-radius: 9px;
+  background: #f1f5fb;
+  font: 13px/1.6 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+#update-bar { margin: 16px 0 0; mask: none }
+#update-bar::-webkit-progress-value { background: var(--blue) }
+#update-bar::-moz-progress-bar { background: var(--blue) }
+#update-bar:indeterminate { background: var(--blue); animation: update-pulse 1s ease-in-out infinite alternate }
+#update-bar:indeterminate::-webkit-progress-bar { background: transparent }
+@keyframes update-pulse { from { opacity: .25 } to { opacity: .7 } }
+#update-dialog .lib-buttons { margin-top: 20px }
+#update-dialog .lib-buttons button:disabled { cursor: default }
+@media (max-width: 1200px) {
+  .bar:has(#app-update:not([hidden])) .brand span { display: none }
+  .bar:has(#app-update:not([hidden])) #modes button { padding-inline: 11px }
+}
+@media (max-width: 940px) {
+  .bar:has(#app-update:not([hidden])) { flex-wrap: wrap; height: auto; padding: 13px 0; row-gap: 12px }
+  .bar:has(#app-update:not([hidden])) #modes { order: 3; width: 100% }
+  .bar:has(#app-update:not([hidden])) #modes button { flex: 1 }
+}
+@media (max-width: 740px) {
+  #app-update { padding: 8px 10px; font-size: 13px }
+  .actions { flex-wrap: wrap; justify-content: flex-end }
+}
+@media (prefers-reduced-motion: reduce) { #update-bar:indeterminate { animation: none; opacity: .5 } }
