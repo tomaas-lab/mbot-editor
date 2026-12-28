@@ -3,7 +3,7 @@
 # Installs the desktop binary, launcher entry, icon, and CyberPi CH340 udev rule.
 
 pkgname=mbot-editor-bin
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="MicroPython editor, program library, and USB telemetry dashboard for Makeblock mBot2 (CyberPi)"
 arch=('x86_64')
