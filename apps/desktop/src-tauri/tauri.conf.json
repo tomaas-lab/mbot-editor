@@ -16,8 +16,8 @@
         "title": "mBot Editor",
         "width": 1280,
         "height": 860,
-        "minWidth": 960,
-        "minHeight": 600,
+        "minWidth": 360,
+        "minHeight": 400,
         "backgroundColor": "#eef4fc"
       }
     ],
