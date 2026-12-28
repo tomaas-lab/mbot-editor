@@ -525,3 +525,20 @@ class DashboardTest(unittest.TestCase):
                     proc.wait(timeout=4)
                 if proc.stderr is not None:
                     proc.stderr.close()
+
+
+class DesktopWindowConfigTest(unittest.TestCase):
+    def test_main_window_min_size_fits_narrow_tiled_layouts(self):
+        config_path = (
+            Path(__file__).resolve().parent.parent
+            / "apps"
+            / "desktop"
+            / "src-tauri"
+            / "tauri.conf.json"
+        )
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        windows = config.get("app", {}).get("windows", [])
+        main_window = next((w for w in windows if w.get("label") == "main"), None)
+        self.assertIsNotNone(main_window, "main window missing from tauri.conf.json")
+        self.assertLessEqual(main_window["minWidth"], 480)
+        self.assertLessEqual(main_window["minHeight"], 480)
