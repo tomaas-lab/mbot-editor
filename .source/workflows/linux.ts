@@ -1,4 +1,5 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { artifact, cache, defineWorkflow, manual, pullRequest, push, setup } from '@tanstack-source/ci'
@@ -17,6 +18,7 @@ import {
 import type { LinuxArch, VerifiedDownload } from '../lib/toolchain.ts'
 
 const TAURI_APT_PACKAGES = [
+  'ca-certificates',
   'libwebkit2gtk-4.1-dev',
   'build-essential',
   'curl',
@@ -31,6 +33,11 @@ const TAURI_APT_PACKAGES = [
 ] as const
 const TAURI_PKG_CONFIG_MODULES = ['webkit2gtk-4.1', 'ayatana-appindicator3-0.1', 'librsvg-2.0', 'openssl'] as const
 const APT_SOURCE_FILES = ['/etc/apt/sources.list.d/debian.sources', '/etc/apt/sources.list'] as const
+const APT_RETRY_OPTS = ['-o', 'Acquire::Retries=3', '-o', 'Acquire::https::Pipeline-Depth=0'] as const
+
+const PEM_CERTIFICATE = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g
+const SYSTEM_CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt'
+const LOCAL_CA_DIR = '/usr/local/share/ca-certificates'
 
 const RUSTUP_VERSION = '1.29.4'
 const RUSTUP_INIT: Readonly<Record<LinuxArch, VerifiedDownload>> = {
@@ -70,8 +77,34 @@ async function installTauriPrerequisites(ctx: StepContext): Promise<void> {
     const https = text.replaceAll('http://', 'https://')
     if (https !== text) writeFileSync(file, https)
   }
-  await ctx.sh`DEBIAN_FRONTEND=noninteractive apt-get update -qq`
-  await ctx.sh`DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ${[...TAURI_APT_PACKAGES]}`
+  await ctx.sh`DEBIAN_FRONTEND=noninteractive apt-get ${[...APT_RETRY_OPTS]} update -qq`
+  await ctx.sh`DEBIAN_FRONTEND=noninteractive apt-get ${[...APT_RETRY_OPTS]} install -y -qq --no-install-recommends ${[...TAURI_APT_PACKAGES]}`
+}
+
+function pemCertificates(file: string): string[] {
+  if (!existsSync(file)) return []
+  return (readFileSync(file, 'utf8').match(PEM_CERTIFICATE) ?? []).map((pem) => pem.replaceAll('\r\n', '\n').trim())
+}
+
+const certificateKey = (pem: string) => pem.replace(/\s+/g, '')
+
+// appimagetool's bundled libcurl reads the system CA store and ignores SSL_CERT_FILE.
+async function installJobCaCertificates(ctx: StepContext): Promise<void> {
+  if (process.platform !== 'linux' || process.getuid?.() !== 0) return
+  const certFile = ctx.env.SSL_CERT_FILE
+  if (!certFile || !existsSync(certFile)) return
+  if ((await ctx.sh.nothrow`command -v update-ca-certificates`).code !== 0) return
+
+  const trusted = new Set(pemCertificates(SYSTEM_CA_BUNDLE).map(certificateKey))
+  const missing = pemCertificates(certFile).filter((pem) => !trusted.has(certificateKey(pem)))
+  if (missing.length === 0) return
+
+  mkdirSync(LOCAL_CA_DIR, { recursive: true })
+  for (const pem of missing) {
+    const digest = createHash('sha256').update(certificateKey(pem)).digest('hex')
+    writeFileSync(join(LOCAL_CA_DIR, `source-ci-${digest.slice(0, 16)}.crt`), `${pem}\n`)
+  }
+  await ctx.sh`update-ca-certificates`
 }
 
 async function installRust(ctx: StepContext): Promise<void> {
@@ -127,6 +160,7 @@ export default defineWorkflow('linux', {
   egress: LINUX_EGRESS,
   steps: [
     { name: 'Install Tauri Linux prerequisites', do: installTauriPrerequisites },
+    { name: 'Trust job CA certificates', do: installJobCaCertificates },
     setup.bun({ version: BUN_VERSION }),
     { name: 'Install pinned uv', do: (ctx) => installUv(ctx) },
     { name: 'Restore uv cache', do: restoreUvCache },
