@@ -18,6 +18,7 @@ import {
 import type { LinuxArch, VerifiedDownload } from '../lib/toolchain.ts'
 
 const TAURI_APT_PACKAGES = [
+  'ca-certificates',
   'libwebkit2gtk-4.1-dev',
   'build-essential',
   'curl',
